@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "teszt": "deno test --no-check --allow-read=. --allow-env=FELADVANY_N tests/unit --ignore=tests/unit/lassu.lassu.test.js",
+    "teszt:lassu": "deno test --no-check --allow-read=. --allow-env=FELADVANY_N tests/unit",
+    "build": "sh build.sh"
+  },
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
