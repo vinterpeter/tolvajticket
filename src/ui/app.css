@@ -1,0 +1,110 @@
+/* Elrendezés: iPad mini fekvő az elsődleges (1133×744), álló és gépi nézet is. A színek és formák a tokens.css-ből. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+button { font-family: inherit; }
+
+/* Indulóképernyő */
+.kezdo { flex: 1; display: grid; place-items: center; padding: 24px; }
+.kezdo-panel { padding: 28px 36px; display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: 560px; text-align: center; }
+.kezdo-logo { font-size: clamp(48px, 9vw, 86px); color: var(--piros); text-shadow: 4px 4px 0 var(--tinta); -webkit-text-stroke: 2px var(--tinta); transform: rotate(-3deg); }
+.kezdo-gombok { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+.kezdo-gombok .tt-gomb { min-height: 64px; font-family: var(--cim); font-size: 30px; letter-spacing: .05em; font-weight: 400; }
+.uzenet { font-size: 17px; padding: 10px 14px; border-radius: 8px; }
+
+/* Felső sáv */
+.felso { height: 72px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 16px; }
+.felso .logo { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.felso .logo .tt-cim { font-size: 30px; white-space: nowrap; }
+.felso .logo-ikon { width: 44px; height: 44px; display: grid; place-items: center; }
+.felso .szint { height: 44px; padding: 0 16px; display: inline-flex; align-items: center; font-size: 18px; font-weight: 700; white-space: nowrap; }
+.felso .hirnev { display: flex; align-items: center; gap: 8px; font-size: 16px; white-space: nowrap; }
+.felso .hirnev .tt-sav { width: 150px; height: 18px; }
+.felso .penz { height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.ikon-gomb { width: 52px; height: 52px; padding: 0; background: #fff; color: var(--tinta); border: 3px solid var(--tinta); border-radius: 10px; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
+
+/* Törzs: oldalsáv + tartalom */
+.torzs { flex: 1; display: flex; min-height: 0; }
+.oldalsav { width: 104px; flex-shrink: 0; padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; background: var(--sarga); border-right: 3px solid var(--tinta); }
+.oldalsav .tt-fül { width: 80px; height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.tartalom { flex: 1; min-width: 0; padding: 16px 20px; overflow: auto; -webkit-overflow-scrolling: touch; }
+
+/* Munkák: három oszlop */
+.oszlopok { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; min-height: 100%; }
+.oszlop { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.oszlopfej { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 14px; flex-shrink: 0; }
+.oszlopfej h2 { font-size: 22px; flex: 1; }
+.oszlopfej .db { min-width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; padding: 0 6px; }
+.ticket { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer; font: inherit; width: 100%; }
+.ticket .sor { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ticket .cim { font-size: 20px; font-weight: 700; line-height: 1.2; }
+.ticket .jutalom { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 700; }
+.ticket .halvany { color: var(--halvany); }
+.ticket .szinjel { width: 10px; height: 22px; border-radius: 3px; border: 2px solid var(--tinta); }
+.csillagok { display: inline-flex; gap: 1px; margin-left: auto; color: var(--csillag); font-size: 18px; -webkit-text-stroke: 1px var(--tinta); }
+.ures-kartya { padding: 22px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-size: 18px; }
+.haladas { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.haladas .tt-sav { flex: 1; height: 16px; background: #3A3A3A; }
+
+/* Modális ablakok */
+.reteg { position: fixed; inset: 0; z-index: 50; background: rgba(21, 21, 21, .45); display: grid; place-items: center; padding: 16px; }
+.modal { width: min(720px, 100%); max-height: 100%; overflow: auto; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+.modal h2 { font-size: 34px; }
+.modal .leiras { font-size: 18px; line-height: 1.45; font-weight: 400; }
+.modal .sorok { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.modal .gombsor { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
+.modal .gombsor .tt-gomb { min-height: 56px; font-size: 20px; }
+.modal .kell { font-size: 17px; font-weight: 700; color: var(--rossz-t); }
+.megbizo { display: flex; align-items: center; gap: 12px; }
+.megbizo .arc { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--tinta); display: grid; place-items: center; font-family: var(--cim); font-size: 26px; color: #fff; flex-shrink: 0; }
+.felugro { width: min(560px, 100%); padding: 26px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.felugro .nagy { font-size: 44px; color: var(--piros); text-shadow: 3px 3px 0 var(--tinta); -webkit-text-stroke: 1px var(--tinta); }
+.felugro p { font-size: 20px; margin: 0; }
+
+/* Bolt, ruhatár, garázs */
+.fulek { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.fulek .tt-fül { min-height: 48px; padding: 0 18px; font-size: 18px; font-weight: 700; cursor: pointer; }
+.racs { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+.tetel { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.tetel .nev { font-size: 20px; font-weight: 700; }
+.tetel .haszon { font-size: 16px; font-weight: 400; line-height: 1.35; flex: 1; }
+.tetel .ar { font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.ruhatar { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 18px; min-height: 100%; }
+.elonezet { min-height: 320px; position: relative; overflow: hidden; }
+
+/* Helyszín */
+.helyszin { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.makett-tarto { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #9fd3ff; }
+.hud { position: absolute; left: 0; right: 0; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 12px; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.hud .cimke { padding: 8px 14px; font-size: 20px; font-weight: 700; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gyanu { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 16px; font-weight: 700; }
+.gyanu .tt-sav { width: 160px; height: 18px; background: #3A3A3A; }
+.gyanu .tt-sav > i { background: var(--piros); }
+.lepesek { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; gap: 8px; padding: 10px 12px; overflow-x: auto; pointer-events: none; }
+.lepesek > * { pointer-events: auto; }
+.riaszt .makett-tarto { box-shadow: inset 0 0 0 10px var(--piros); animation: tt-villog .6s infinite alternate; }
+@keyframes tt-villog { from { box-shadow: inset 0 0 0 10px var(--piros); } to { box-shadow: inset 0 0 0 4px #ff8a80; } }
+.minijatek-reteg { position: fixed; inset: 0; z-index: 40; }
+.minijatek-reteg:empty { display: none; }
+
+/* Beállítások */
+.kapcsolo { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 19px; }
+
+/* Rövid jelzés */
+.jelzes { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90; padding: 12px 18px; font-size: 18px; max-width: 90vw; text-align: center; }
+
+/* Álló tájolás és keskeny nézet */
+@media (orientation: portrait), (max-width: 900px) {
+  .felso { height: auto; flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
+  .felso .logo .tt-cim { font-size: 24px; }
+  .felso .hirnev .tt-sav { width: 100px; }
+  .torzs { flex-direction: column-reverse; }
+  .oldalsav { width: auto; flex-direction: row; justify-content: space-around; padding: 8px; border-right: 0; border-top: 3px solid var(--tinta); }
+  .oldalsav .tt-fül { width: 72px; height: 64px; }
+  .oszlopok { grid-template-columns: 1fr; }
+  .ruhatar { grid-template-columns: 1fr; }
+  .hud { flex-wrap: wrap; }
+  .hud .cimke { max-width: 100%; }
+}

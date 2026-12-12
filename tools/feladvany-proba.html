@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TolvajTicket – feladvány-próba</title>
+<link rel="stylesheet" href="../src/ui/tokens.css">
+<style>
+  @font-face { font-family: 'Bangers'; font-display: swap; src: url(../web/fonts/FeVQS0BTqb0h60ACH55Q2J5hm24.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+2191, U+2193, U+2212; }
+  @font-face { font-family: 'Bangers'; font-display: swap; src: url(../web/fonts/FeVQS0BTqb0h60ACH5BQ2J5hm25mww.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F; }
+  @font-face { font-family: 'Lexend'; font-weight: 400 700; font-display: swap; src: url(../web/fonts/wlpwgwvFAVdoq2_v-6QU82RHaA.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+2191, U+2193, U+2212; }
+  @font-face { font-family: 'Lexend'; font-weight: 400 700; font-display: swap; src: url(../web/fonts/wlpwgwvFAVdoq2_v9aQU82RHaBBX.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F; }
+  html, body { height: 100%; margin: 0; }
+  body { overflow: hidden; }
+  #menu { height: 100%; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; gap: 14px; overflow: auto; }
+  #menu .sor { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  #menu .tt-gomb[aria-pressed="true"] { background: var(--sarga); }
+  #eredmeny { font-size: 18px; min-height: 26px; }
+  #gyoker { position: fixed; inset: 0; pointer-events: none; }
+  #gyoker > * { pointer-events: auto; }
+</style>
+</head>
+<body class="tt-root">
+<div id="menu">
+  <h1 class="tt-cim" style="font-size:40px">Feladvány-próba</h1>
+  <div class="sor" id="tipusok"></div>
+  <div class="sor" id="fokozatok"></div>
+  <div class="sor" id="kapcsolok"></div>
+  <div class="sor"><button type="button" class="tt-gomb tt-gomb-fo" id="indit" style="min-height:60px;font-size:22px">Indítás</button>
+    <span id="eredmeny"></span></div>
+</div>
+<div id="gyoker"></div>
+<script type="module" src="./feladvany-proba.js"></script>
+</body>
+</html>
