@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Makett-próba – TolvajTicket</title>
+<link rel="stylesheet" href="../src/ui/tokens.css">
+<style>
+  @font-face { font-family: 'Lexend'; font-weight: 400 700; src: url(../web/fonts/wlpwgwvFAVdoq2_v-6QU82RHaA.woff2) format('woff2'); }
+  @font-face { font-family: 'Lexend'; font-weight: 400 700; src: url(../web/fonts/wlpwgwvFAVdoq2_v9aQU82RHaBBX.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F; }
+  @font-face { font-family: 'Bangers'; src: url(../web/fonts/FeVQS0BTqb0h60ACH55Q2J5hm24.woff2) format('woff2'); }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; grid-template-rows: auto 1fr; }
+  header { padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  header .tt-gomb { min-height: 40px; font-size: 15px; padding: 0 12px; box-shadow: 3px 3px 0 var(--tinta); }
+  header .tt-gomb[aria-pressed="true"] { background: var(--sarga); }
+  #stat { font: 600 14px var(--szoveg); padding: 4px 10px; background: #fff; border: 2px solid var(--tinta); border-radius: 6px; }
+  main { display: grid; grid-template-columns: 1fr 220px; min-height: 0; }
+  #makett { position: relative; min-height: 0; border-top: 3px solid var(--tinta); }
+  aside { border-top: 3px solid var(--tinta); border-left: 3px solid var(--tinta); display: grid; grid-template-rows: 260px auto; }
+  #elonezet { position: relative; }
+  .csoport { display: flex; gap: 4px; align-items: center; }
+  .csoport b { font-family: var(--cim); font-weight: 400; letter-spacing: .05em; font-size: 20px; margin-right: 4px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/addons/" } }
+</script>
+</head>
+<body class="tt-root">
+<header>
+  <div class="csoport" id="fokok"><b>Fok</b></div>
+  <div class="csoport" id="magok"><b>Mag</b></div>
+  <div class="csoport" id="muveletek"><b>Próba</b></div>
+  <div class="csoport" id="ruhak"><b>Ruha</b></div>
+  <span id="stat">–</span>
+</header>
+<main>
+  <div id="makett"></div>
+  <aside><div id="elonezet"></div><p id="naplo" style="margin:8px;font-size:13px"></p></aside>
+</main>
+<script type="module" src="./makett-proba.js"></script>
+</body>
+</html>

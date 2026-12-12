@@ -1,0 +1,39 @@
+/* TolvajTicket tervezési rendszer – a design „A · Képregény-panel” változata (megoldasok/project/Main.dc.html).
+   Sarok 8 · körvonal 3 · kemény árnyék 5 px. Minden állapot szóval/ikonnal is jelölve, nem csak színnel. */
+:root {
+  --papir: #FFF4D6; --pottyok: #F3C64F; --tinta: #151515; --halvany: #4D4636;
+  --piros: #D9342B; --sarga: #FFD34D; --csillag: #FFB800; --csillag-ki: #E4E0D5;
+  --ok-h: #C9F2D6; --ok-t: #0F3D22; --figy-h: #FFE08A; --figy-t: #3D2A00;
+  --rossz-h: #FFD1CC; --rossz-t: #5A0E08; --zart-h: #E6E1D4; --zart-t: #2E2B25;
+  --cim: 'Bangers', Impact, sans-serif; --szoveg: 'Lexend', system-ui, sans-serif;
+  --erintes: 48px;
+}
+.tt-root { font-family: var(--szoveg); font-weight: 600; color: var(--tinta); background-color: var(--papir);
+  background-image: radial-gradient(var(--pottyok) 1.3px, transparent 1.6px); background-size: 16px 16px; }
+.tt-cim { font-family: var(--cim); font-weight: 400; letter-spacing: .05em; margin: 0; line-height: 1.05; }
+.tt-kartya { background: #fff; color: var(--tinta); border: 3px solid var(--tinta); border-radius: 8px; box-shadow: 5px 5px 0 var(--tinta); }
+.tt-kartya-zart { background: repeating-linear-gradient(135deg, #F3EFE4 0 12px, #E6E1D4 12px 24px); border: 3px dashed var(--tinta); border-radius: 8px; }
+.tt-felso { background: var(--tinta); color: #fff; border-bottom: 4px solid var(--sarga); }
+.tt-oszlopcim { background: var(--sarga); border: 3px solid var(--tinta); border-radius: 4px; box-shadow: 3px 3px 0 var(--tinta); transform: rotate(-1deg); }
+.tt-gomb { min-height: var(--erintes); min-width: var(--erintes); padding: 0 18px; font: inherit; font-weight: 700; font-size: 17px;
+  border: 3px solid var(--tinta); border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
+.tt-gomb:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--tinta); }
+.tt-gomb-fo { background: var(--piros); color: #fff; box-shadow: 5px 5px 0 var(--tinta); }
+.tt-gomb-masod { background: #fff; color: var(--tinta); box-shadow: 4px 4px 0 var(--tinta); }
+.tt-gomb:disabled, .tt-gomb[aria-disabled="true"] { background: var(--zart-h); color: #3D3A33; border: 3px dashed #6B665A; box-shadow: none; cursor: not-allowed; }
+.tt-fül { color: var(--tinta); background: transparent; border: 3px solid transparent; border-radius: 10px; }
+.tt-fül[aria-selected="true"] { color: var(--sarga); background: var(--tinta); border-color: var(--tinta); box-shadow: 3px 3px 0 var(--piros); }
+.tt-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 6px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.tt-chip-id { background: var(--tinta); color: var(--sarga); border-radius: 4px; }
+.tt-ok { background: var(--ok-h); color: var(--ok-t); border: 2px solid var(--tinta); }
+.tt-figy { background: var(--figy-h); color: var(--figy-t); border: 2px solid var(--tinta); }
+.tt-rossz { background: var(--rossz-h); color: var(--rossz-t); border: 2px solid var(--tinta); }
+.tt-zart { background: var(--zart-h); color: var(--zart-t); border: 2px solid var(--tinta); }
+.tt-penz { background: var(--sarga); color: var(--tinta); border: 3px solid var(--tinta); border-radius: 999px; }
+.tt-szint { background: var(--piros); color: #fff; border: 3px solid #fff; border-radius: 999px; }
+.tt-sav { background: #3A3A3A; border: 2px solid #fff; border-radius: 999px; overflow: hidden; }
+.tt-sav > i { display: block; height: 100%; background: var(--sarga); border-radius: 999px; }
+.tt-buborek { background: #fff; color: var(--tinta); border: 3px solid var(--tinta); border-radius: 18px; }
+.tt-razkodas { animation: tt-razk .35s; }
+@keyframes tt-razk { 0%,100% { transform: none; } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
