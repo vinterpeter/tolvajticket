@@ -3,9 +3,28 @@
 import { TIPUSOK } from './puzzles/index.js';
 import { feladvany } from './puzzles/futtato.js';
 
-export function telepitTesztKampo({ allas, makett, general, TICKET, hang }) {
+const kampoObj = () => (typeof window !== 'undefined' && window.__TOLVAJTICKET_TESZT__ !== null && typeof window.__TOLVAJTICKET_TESZT__ === 'object' ? window.__TOLVAJTICKET_TESZT__ : undefined);
+const naplok = new WeakMap(); // kampóobjektumonként; kampó nélkül nincs hova gyűjteni (élesben nem nő a memória)
+
+/** Az idő (ms): a kampó álórája, különben Date.now(). */
+export const most = () => { const k = kampoObj(); return typeof k?.most === 'function' ? k.most() : Date.now(); };
+/** Látható-e a lap: a kampó értéke, különben document.visibilityState (DOM nélkül igaz). */
+export const lathato = () => {
+  const k = kampoObj();
+  if (typeof k?.lathato === 'function') return !!k.lathato();
+  return typeof document === 'undefined' ? true : document.visibilityState === 'visible';
+};
+/** Eseményt fűz a tesztnaplóba (kimenet, ünneplés, mondatkulcs); kampó nélkül nem csinál semmit. Az adat másolódik. */
+export function naplo(tipus, adat) {
+  const k = kampoObj();
+  if (!k) return;
+  let n = naplok.get(k); if (!n) naplok.set(k, n = []);
+  n.push({ tipus, adat: adat === undefined ? null : JSON.parse(JSON.stringify(adat)), t: most() });
+}
+
+export function telepitTesztKampo({ allas, makett, general, TICKET, hang, adat }) {
   const kozos = { nyitott: null };
-  const kampo = typeof window !== 'undefined' ? window.__TOLVAJTICKET_TESZT__ : undefined;
+  const kampo = kampoObj();
   if (!kampo || typeof kampo.kesz !== 'function') return kozos;
   kampo.kesz({
     allapot: () => JSON.parse(JSON.stringify(allas())),
@@ -20,6 +39,11 @@ export function telepitTesztKampo({ allas, makett, general, TICKET, hang }) {
     },
     makettInfo: () => makett()?.info?.() ?? null,
     hianyzoMondatok: () => hang?.hianyzoMondatok?.() ?? [],
+    most, lathato,
+    /** A napló másolata: [{ tipus, adat, t }]. */
+    naplo: () => JSON.parse(JSON.stringify(naplok.get(kampo) ?? [])),
+    /** Az adatmodul (E2) nyers állapota; addig null. */
+    adat: () => (typeof adat === 'function' ? adat() : null),
   });
   return kozos;
 }
