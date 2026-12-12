@@ -14,6 +14,7 @@ import { ft } from './lib/magyar.js';
 import { el, ures } from './ui/dom.js';
 import { ikon } from './ui/ikonok.js';
 import { telepitTesztKampo } from './teszt-kampo.js';
+import { SZ } from './szovegek.js';
 
 const app = document.getElementById('app');
 const veletlen = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0]; } catch { return (Date.now() * 2654435761) >>> 0; } };
@@ -70,14 +71,14 @@ function muvelet(atmenet) {
   const r = tar.alkalmaz(atmenet);
   if (r.frissitve) {
     minijatekFut?.abort();
-    if (r.torolve) { jelzes('A mentés törlődött.'); kepernyo = 'kezdo'; }
+    if (r.torolve) { jelzes(SZ.mentesTorolve); kepernyo = 'kezdo'; }
     else if (r.forras === 'jovobeli') { kepernyo = 'kezdo'; }
-    else jelzes('Másik ablakban is játszottál – frissítettem.');
+    else jelzes(SZ.masikAblak);
     rajzol();
     return r;
   }
-  if (r.hiba === 'csakOlvas') { jelzes('Ezt a mentést egy újabb játékverzió készítette. Frissítsd az oldalt.'); return r; }
-  if (tar.mentesiHiba() && !muvelet.jelezve) { muvelet.jelezve = true; jelzes('Figyelem: ezen az eszközön most nem tudom menteni a játékot.', 'tt-figy', false); }
+  if (r.hiba === 'csakOlvas') { jelzes(SZ.jovobeli); return r; }
+  if (tar.mentesiHiba() && !muvelet.jelezve) { muvelet.jelezve = true; jelzes(SZ.nemMent, 'tt-figy', false); }
   for (const e of r.esemenyek ?? []) esemeny(e);
   return r;
 }
@@ -86,23 +87,23 @@ function esemeny(e) {
   if (e.tipus === 'pontKesz') {
     const p = HELYSZINEK[TICKET[allas().munka?.ticket]?.fok]?.pontok.find(x => x.id === e.pont);
     hang.jelez('pontKesz'); makett?.hatas(e.pont);
-    jelzes(`Kész: ${p?.nev ?? 'pont'}!`, 'tt-ok');
+    jelzes(SZ.pontKesz(p?.nev ?? 'pont'), 'tt-ok');
   } else if (e.tipus === 'hiba') {
     razkod();
   } else if (e.tipus === 'riasztas') {
     hang.jelez('riasztas'); razkod(); makett?.riasztas(true);
     minijatekFut?.abort();
-    jelzes('Riasztás! Gyorsan menekülj!', 'tt-rossz');
+    jelzes(SZ.riasztas, 'tt-rossz');
   } else if (e.tipus === 'siker') {
     hang.jelez('siker');
-    sikerSor.push(['Siker!', `Megkaptad: ${ft(e.jutalom.penz)} és ${e.jutalom.hirnev} hírnév.${e.riasztasUtan ? ' A riasztás miatt csak a felét.' : ''}`]);
+    sikerSor.push([SZ.sikerCim, SZ.siker(e.jutalom, e.riasztasUtan)]);
   } else if (e.tipus === 'szintlepes') {
-    sikerSor.push(['Szintlépés!', `Elérted a ${e.szint}. szintet. Új munkák nyíltak meg!`]);
+    sikerSor.push([SZ.szintlepesCim, SZ.szintlepes(e.szint)]);
     hang.jelez('szintlepes');
   } else if (e.tipus === 'menekult') {
-    sikerSor.push(['Megmenekültél!', 'De a zsákmány nem jött veled. Próbáld újra!']);
+    sikerSor.push([SZ.menekultCim, SZ.menekult]);
   } else if (e.tipus === 'vasarlas') {
-    hang.jelez('penz'); jelzes(`Megvetted: ${TETEL[e.tetel].nev}.`, 'tt-ok');
+    hang.jelez('penz'); jelzes(SZ.vasarolt(TETEL[e.tetel].nev), 'tt-ok');
   }
 }
 async function sikerFelugrok() {
@@ -136,19 +137,19 @@ function kezdoKepernyo() {
     const vanMentes = !jovobeli && ['ep', 'javitott'].includes(betoltes.forras);
     if (vanMentes) gombok.append(el('button', { class: 'tt-gomb tt-gomb-fo', onclick: () => { kepernyo = allas().munka ? 'helyszin' : 'iranyitopult'; rajzol(); } }, 'Folytatás'));
     gombok.append(el('button', { class: `tt-gomb ${vanMentes ? 'tt-gomb-masod' : 'tt-gomb-fo'}`, onclick: ujJatek }, 'Új játék'));
-    hang.mond('Szia ügynök! Folytatod, vagy új játékot kezdesz?');
+    hang.mond(SZ.kezdo);
   }
   app.append(el('div', { class: 'kezdo tt-root' }, panel));
 }
 
 async function ujJatek() {
   const vanHaladas = ['ep', 'javitott'].includes(betoltes.forras) || tar.csakOlvas() || allas().keszek.length || allas().penz !== 3000;
-  if (vanHaladas && !(await kerdes('Új játék?', 'Biztosan új játékot kezdesz? A mostani haladás törlődik.', 'Igen, új játék'))) return;
+  if (vanHaladas && !(await kerdes('Új játék?', SZ.ujJatekKerdes, 'Igen, új játék'))) return;
   tar.ujJatek(veletlen());
   betoltes.forras = 'ep';
   kepernyo = 'iranyitopult'; ful = 'munkak';
   rajzol();
-  hang.mond('Új játék. Válassz egy munkát!');
+  hang.mond(SZ.ujJatek);
 }
 
 function felsoSav() {
@@ -162,7 +163,7 @@ function felsoSav() {
       el('div', { class: 'tt-sav', role: 'img', 'aria-label': `Hírnév: ${a.hirnev}` }, el('i', { style: `width:${Math.round(Math.max(0, Math.min(1, arany)) * 100)}%` })),
       el('span', { 'data-teszt': 'hirnev' }, felso === null ? `${a.hirnev} · MAX` : `${a.hirnev}/${felso}`)),
     el('span', { class: 'tt-penz penz', 'data-teszt': 'penz' }, ikon('penz'), ft(a.penz)),
-    el('button', { class: 'ikon-gomb', 'aria-label': 'Felolvasom a képernyőt', onclick: () => hang.mond(`${sz}. szint. ${ft(a.penz).replace(/\s/g, ' ')}. ${a.hirnev} hírnév.`) }, ikon('felolvasas')),
+    el('button', { class: 'ikon-gomb', 'aria-label': 'Felolvasom a képernyőt', onclick: () => hang.mond(SZ.allapot(sz, a.penz, a.hirnev)) }, ikon('felolvasas')),
     el('button', { class: 'ikon-gomb', 'aria-label': 'Beállítások', onclick: beallitasok }, ikon('beallitas')));
 }
 
@@ -236,7 +237,7 @@ function ticketReszlet(id) {
     el('div', { class: 'sorok' }, el('span', { class: 'tt-chip tt-chip-id tt-cim', style: 'font-size:18px' }, t.id), el('span', { class: 'tt-chip tt-zart' }, HELYSZINEK[t.fok].nev), csillagok(n.csillag)),
     el('h2', { class: 'tt-cim' }, t.cim),
     el('div', { class: 'megbizo' }, el('span', { class: 'arc', style: `background:${t.szin}` }, t.megbizo[0]), el('div', {}, el('div', { style: 'font-size:14px', class: 'halvany' }, 'Megbízó'), el('b', { style: 'font-size:19px' }, t.megbizo)),
-      el('button', { class: 'ikon-gomb', style: 'margin-left:auto', 'aria-label': 'Felolvasom', onclick: () => hang.mond(`${t.cim}. ${t.leiras}`) }, ikon('felolvasas'))),
+      el('button', { class: 'ikon-gomb', style: 'margin-left:auto', 'aria-label': 'Felolvasom', onclick: () => hang.mond(SZ.ticket(t)) }, ikon('felolvasas'))),
     el('p', { class: 'leiras', style: 'margin:0' }, t.leiras),
     el('div', { class: 'sorok' }, el('span', { class: 'tt-chip tt-penz', style: 'font-size:18px' }, ikon('penz', 18), ft(n.jutalom.penz)), el('span', { class: 'tt-chip tt-figy', style: 'font-size:18px' }, ikon('hirnev', 18), `+${n.jutalom.hirnev} hírnév`), n.ujra ? el('span', { class: 'tt-chip tt-zart' }, 'Fél jutalom (újra)') : null),
     el('div', {}, el('b', {}, 'Eszközök'), el('div', { class: 'sorok', style: 'margin-top:6px' }, eszk)),
@@ -244,7 +245,7 @@ function ticketReszlet(id) {
     okSzoveg ? el('div', { class: 'kell' }, okSzoveg) : null,
     el('div', { class: 'gombsor' }, el('button', { class: 'tt-gomb tt-gomb-masod', onclick: () => r.remove() }, ikon('vissza'), 'Vissza'), n.ok === 'lakat' ? null : elfogad)));
   document.body.append(r);
-  hang.mond(`${t.cim}. ${t.leiras}${n.kell.length ? ' ' + n.kell.map(k => k.szoveg).join(' ') : ''}`.replace(/\s/g, ' '));
+  hang.mond(SZ.ticket(t, n.kell.map(k => k.szoveg)));
 }
 
 function boltTetel(t) {
@@ -339,7 +340,7 @@ function helyszinKepernyo() {
   if (a.munka.kesz) S.pontNezet(a).forEach(p => { if (p.allapot === 'kesz') makett.hatas(p.id); });
   frissit();
   if (S.riasztas(a)) makett.riasztas(true);
-  hang.mond(`${t.cim}. ${S.riasztas(a) ? 'Riasztás van, menekülj!' : `Kezdd itt: ${S.pontNezet(a)[S.nyitottPont(a)].nev}.`}`);
+  hang.mond(SZ.helyszin(t.cim, S.pontNezet(a)[S.nyitottPont(a)].nev, S.riasztas(a)));
 }
 
 let pontFolyamatban = false;
@@ -347,18 +348,18 @@ async function pontErintes(i, frissit) {
   if (pontFolyamatban) return;
   const p = S.pontNezet(allas())[i];
   if (!p) return;
-  if (p.allapot === 'kesz') return jelzes(`${p.nev}: ez már kész.`, 'tt-ok');
+  if (p.allapot === 'kesz') return jelzes(SZ.marKesz(p.nev), 'tt-ok');
   if (p.allapot === 'zart') {
-    if (p.ok === 'sorrend') return jelzes(`Előbb ezt kell megcsinálni: ${p.elobb}.`, 'tt-figy');
-    if (p.ok === 'eszkoz') return jelzes(`Kell: ${TETEL[p.kell].nev} – a boltban ${ft(TETEL[p.kell].ar)}.`.replace(/\s/g, ' '), 'tt-rossz');
-    return jelzes('Riasztás van! Most csak menekülni lehet.', 'tt-rossz');
+    if (p.ok === 'sorrend') return jelzes(SZ.elobb(p.elobb), 'tt-figy');
+    if (p.ok === 'eszkoz') return jelzes(SZ.kell(TETEL[p.kell].nev, TETEL[p.kell].ar), 'tt-rossz');
+    return jelzes(SZ.riasztasZart, 'tt-rossz');
   }
   pontFolyamatban = true;
   try {
     const ny = muvelet(a => S.pontNyit(a, i));
     if (ny.hiba || ny.frissitve) return;
     if (!ny.futas.tipus) {
-      jelzes(`${p.nev}!`, 'tt-ok');
+      jelzes(SZ.menekules(p.nev), 'tt-ok');
       await makett.menekules({ riasztas: S.riasztas(allas()) });
       muvelet(a => S.probalkozas(a, { pontIndex: ny.futas.pontIndex, nyitas: ny.futas.nyitas, proba: ny.futas.proba, siker: true }));
     } else {
@@ -394,12 +395,12 @@ async function pontErintes(i, frissit) {
 }
 
 async function feladom() {
-  if (S.riasztas(allas())) return jelzes('Riasztás közben nem lehet feladni. Menekülj!', 'tt-rossz');
-  if (!(await kerdes('Feladod?', 'Biztosan feladod ezt a munkát? Nem kapsz érte semmit, de nem is veszítesz.', 'Igen, feladom'))) return;
+  if (S.riasztas(allas())) return jelzes(SZ.feladomRiasztas, 'tt-rossz');
+  if (!(await kerdes('Feladod?', SZ.feladomKerdes, 'Igen, feladom'))) return;
   muvelet(a => S.feladom(a));
   kepernyo = 'iranyitopult'; rajzol();
 }
 
 window.addEventListener('storage', e => { if (e.key === 'tolvajticket-v1') { const r = tar.alkalmaz(a => ({ allas: a })); if (r.frissitve) rajzol(); } });
-const teszt = telepitTesztKampo({ allas, tar, makett: () => makett, general, TICKET });
+const teszt = telepitTesztKampo({ allas, tar, makett: () => makett, general, TICKET, hang });
 rajzol();

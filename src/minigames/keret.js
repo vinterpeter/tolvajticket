@@ -13,7 +13,8 @@ import * as zoldhullam from './zoldhullam.js';
 
 const MODULOK = { kulcsminta, szampar, aramkor, robot, allkep, fajlkereso, kodfejto, zoldhullam };
 const KESZ_MS = 1300;
-const PROFI_SZOVEG = 'Profi eszközöd van! Megcsinálja helyetted, vagy csináld meg kézzel!';
+import { SZ } from '../szovegek.js';
+const PROFI_SZOVEG = SZ.profi;
 
 stilus('mj-keret-stilus', `
 .mj-reteg { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }

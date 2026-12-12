@@ -3,7 +3,7 @@
 import { TIPUSOK } from './puzzles/index.js';
 import { feladvany } from './puzzles/futtato.js';
 
-export function telepitTesztKampo({ allas, makett, general, TICKET }) {
+export function telepitTesztKampo({ allas, makett, general, TICKET, hang }) {
   const kozos = { nyitott: null };
   const kampo = typeof window !== 'undefined' ? window.__TOLVAJTICKET_TESZT__ : undefined;
   if (!kampo || typeof kampo.kesz !== 'function') return kozos;
@@ -19,6 +19,7 @@ export function telepitTesztKampo({ allas, makett, general, TICKET }) {
       return { f: fa, lepesek: TIPUSOK[f.tipus].megold(fa), kezdo: TIPUSOK[f.tipus].kezdoAllapot(fa) };
     },
     makettInfo: () => makett()?.info?.() ?? null,
+    hianyzoMondatok: () => hang?.hianyzoMondatok?.() ?? [],
   });
   return kozos;
 }

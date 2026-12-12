@@ -1,5 +1,8 @@
-// Zene (WebAudio, generált) és magyar felolvasás (Web Speech) – a hackerszimulátor hangmotorja vidámabb dallammal.
-// K26: magyar hang nélkül nincs felolvasás (idegen hanggal sem); a felirat mindig megjelenik (az app dolga).
+// Zene (WebAudio, generált) és magyar felolvasás – a hackerszimulátor hangmotorja vidámabb dallammal.
+// Felolvasás: mondatonként előbb az előre felvett Tünde Premium hangfájl (web/hang/, src/hang-index.js), ha nincs,
+// az eszköz magyar hangja (Web Speech). K26: magyar hang nélkül a nem felvett mondat néma; a felirat mindig megjelenik.
+import { HANG_INDEX } from './hang-index.js';
+import { mondatokra, kulcs } from './beszed.js';
 let ac = null, zeneGain = null, zajBuf = null, kovHang = 0, lepes = 0, idozito = null;
 let zeneBe = true, felolvasasBe = true, huHang = null;
 const S16 = 60 / 112 / 4;
@@ -66,7 +69,43 @@ function csipog(freq, dur, tipus = 'square', vol = 0.05, kesleltetes = 0) {
   o.start(t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.stop(t + dur);
 }
 
-const mondatta = x => { x = String(x).trim(); return /[.!?]$/.test(x) ? x : `${x}.`; };
+let beszedSzam = 0, forras = null;
+const pufferek = new Map(), hianyzo = new Set();
+function klip(nev) {
+  if (!pufferek.has(nev)) {
+    pufferek.set(nev, fetch(`hang/${nev}.mp3`)
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
+      .then(b => new Promise((ok, nem) => ac.decodeAudioData(b, ok, nem))));
+  }
+  return pufferek.get(nev);
+}
+const halkit = v => { if (zeneGain && zeneBe) zeneGain.gain.setTargetAtTime(v, ac.currentTime, 0.1); };
+function lejatszik(buf, szam) {
+  return new Promise(kesz => {
+    if (szam !== beszedSzam) return kesz();
+    const s = ac.createBufferSource(), g = ac.createGain();
+    g.gain.value = 1; s.buffer = buf; s.connect(g); g.connect(ac.destination);
+    forras = s; s.onended = () => { if (forras === s) forras = null; kesz(); };
+    s.start();
+  });
+}
+function gepiHang(mondat, szam) {
+  return new Promise(kesz => {
+    if (!('speechSynthesis' in window) || szam !== beszedSzam) return kesz();
+    if (!huHang) hangValaszt();
+    if (!huHang) return kesz();
+    const u = new SpeechSynthesisUtterance(mondat);
+    u.lang = 'hu-HU'; u.voice = huHang; u.rate = 0.95;
+    u.onend = u.onerror = () => kesz();
+    speechSynthesis.speak(u);
+  });
+}
+function elhallgat() {
+  beszedSzam++;
+  try { forras?.stop(); } catch { /* már leállt */ }
+  forras = null;
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) speechSynthesis.cancel();
+}
 
 export const hang = {
   /** Az első érintésre (Kezdés gomb): hangkörnyezet és zene. */
@@ -77,19 +116,26 @@ export const hang = {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) ac?.resume?.(); });
   },
   zene(be) { zeneBe = be; if (zeneGain) zeneGain.gain.setTargetAtTime(be ? 0.45 : 0, ac.currentTime, 0.05); },
-  felolvasas(be) { felolvasasBe = be; if (!be && 'speechSynthesis' in window) speechSynthesis.cancel(); },
+  felolvasas(be) { felolvasasBe = be; if (!be) elhallgat(); },
   vanMagyarHang: () => !!huHang,
-  /** Magyar felolvasás; ha nincs magyar hang vagy ki van kapcsolva, néma (K26). */
+  /** A tesztkampónak: a felvétel nélküli (gépi hanggal vagy némán mondott) mondatok. */
+  hianyzoMondatok: () => [...hianyzo],
+  /** Felolvasás mondatonként: előre felvett hang, ha van; különben az eszköz magyar hangja (K26). */
   mond(szoveg) {
-    if (!felolvasasBe || !('speechSynthesis' in window)) return;
-    if (!huHang) hangValaszt();
-    if (!huHang) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(mondatta(szoveg));
-    u.lang = 'hu-HU'; u.voice = huHang; u.rate = 1.0; u.pitch = 1.0;
-    const halkit = v => { if (zeneGain && zeneBe) zeneGain.gain.setTargetAtTime(v, ac.currentTime, 0.1); };
-    u.onstart = () => halkit(0.15); u.onend = () => { if (!speechSynthesis.speaking) halkit(0.45); };
-    speechSynthesis.speak(u);
+    if (!felolvasasBe) return;
+    elhallgat();
+    const szam = beszedSzam;
+    (async () => {
+      halkit(0.15);
+      for (const m of mondatokra(szoveg)) {
+        if (szam !== beszedSzam) return;
+        const nev = HANG_INDEX[kulcs(m)];
+        let szolt = false;
+        if (nev && ac) { try { await lejatszik(await klip(nev), szam); szolt = true; } catch { /* gépi hang lesz */ } }
+        if (!szolt) { hianyzo.add(kulcs(m)); await gepiHang(m, szam); }
+      }
+      if (szam === beszedSzam) halkit(0.45);
+    })();
   },
   /** Rövid hangjelzések; mindegyiknek van képi párja az appban. */
   jelez(tipus) {

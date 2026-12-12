@@ -98,6 +98,9 @@ try {
     log(`offline újratöltés: ${await page.locator('text=Folytatás').count() ? 'OK (Folytatás látszik)' : 'HIBA'}`);
     await ctx.setOffline(false);
   }
+  const hiany = await page.evaluate(() => window.__tt.hianyzoMondatok());
+  log(`felvétel nélküli mondatok: ${hiany.length}${hiany.length ? ' – ' + hiany.join(' | ') : ''}`);
+  if (hiany.length) hibak.push(`felvétel nélküli mondat: ${hiany.join(' | ')}`);
   await ctx.newPage().then(p => p.close());
 } catch (e) { hibak.push(`teszthiba: ${e.message.split('\n')[0]}`); await kep('hiba'); }
 console.log(JSON.stringify({ hibak, kulso }, null, 1));

@@ -5,7 +5,7 @@
   --piros: #D9342B; --sarga: #FFD34D; --csillag: #FFB800; --csillag-ki: #E4E0D5;
   --ok-h: #C9F2D6; --ok-t: #0F3D22; --figy-h: #FFE08A; --figy-t: #3D2A00;
   --rossz-h: #FFD1CC; --rossz-t: #5A0E08; --zart-h: #E6E1D4; --zart-t: #2E2B25;
-  --cim: 'Bangers', Impact, sans-serif; --szoveg: 'Lexend', system-ui, sans-serif;
+  --cim: 'TT Szamjegy', 'Bangers', Impact, sans-serif; --szoveg: 'Lexend', system-ui, sans-serif;
   --erintes: 48px;
 }
 .tt-root { font-family: var(--szoveg); font-weight: 600; color: var(--tinta); background-color: var(--papir);

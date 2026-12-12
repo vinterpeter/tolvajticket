@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 rm -rf dist && mkdir -p dist/web/fonts
 deno bundle --platform browser --minify --import-map import_map.json -o dist/bundle.js src/app.js
 cp web/fonts/*.woff2 dist/web/fonts/
+mkdir -p dist/web/hang && cp web/hang/*.mp3 dist/web/hang/
 cp web/manifest.webmanifest web/ikon-192.png web/ikon-512.png web/apple-touch-icon.png dist/web/
 python3 - <<'PY'
 import base64, hashlib, json, os, re
@@ -27,7 +28,7 @@ fej = '<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch
 sw_reg = "<script>if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>"
 html = keszit(betuk + '\n' + css_alap, fej, sw_reg)
 open('dist/web/index.html', 'w', encoding='utf-8').write(html)
-fajlok = ['./', 'index.html', 'manifest.webmanifest', 'ikon-192.png', 'ikon-512.png', 'apple-touch-icon.png'] + ['fonts/' + f for f in sorted(os.listdir('dist/web/fonts'))]
+fajlok = ['./', 'index.html', 'manifest.webmanifest', 'ikon-192.png', 'ikon-512.png', 'apple-touch-icon.png'] + ['fonts/' + f for f in sorted(os.listdir('dist/web/fonts'))] + ['hang/' + f for f in sorted(os.listdir('dist/web/hang'))]
 h = hashlib.sha256()
 for f in fajlok[1:]: h.update(open('dist/web/' + f, 'rb').read())
 sw = open('web/sw.template.js', encoding='utf-8').read().replace('__VERZIO__', h.hexdigest()[:12]).replace('__FAJLOK__', json.dumps(fajlok))
