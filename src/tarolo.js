@@ -27,6 +27,10 @@ export function keszitTarolo(tarolo, { ujMag, most = () => Date.now() }) {
   /** Legjobb igyekezetű írás (másolatok): a hibája nem léptet csak-memória módba. */
   const probal = (k, v) => { if (memoria) return false; try { st.setItem(k, v); return true; } catch { return false; } };
   const besorol = s => (s === null ? null : elemez(s, { ujMag }).forras);
+  const atallvaIgaz = a => (a.atallva ? a : { ...a, atallva: true });
+  /** A fül által ismert (betöltött vagy írt) F-értékek ujjlenyomata: egy -elozo-n álló v2 a fül korábbi állapota-e (Megerősítendő 7). */
+  const ismert = new Set(), nyom = x => { let h = 2166136261; for (let i = 0; i < x.length; i++) h = Math.imul(h ^ x.charCodeAt(i), 16777619); return `${x.length}:${h >>> 0}`; };
+  const lat = x => { utolsoNyers = x; if (typeof x === 'string') ismert.add(nyom(x)); };
 
   /** Az -elozo-n álló ép v2 (a régi build hagyta) a FELULIRT_KULCS-ra; felülírható, a hibája nem akadályoz (E2-REG). */
   function felulirtba(e) {
@@ -52,7 +56,7 @@ export function keszitTarolo(tarolo, { ujMag, most = () => Date.now() }) {
     if (!o.ok) return 'hiba';
     if (o.ertek !== elvart) return 'valtozott';
     if (!ir(KULCS, s)) return 'hiba';
-    utolsoNyers = s;
+    lat(s);
     return 'ok';
   }
 
@@ -65,7 +69,11 @@ export function keszitTarolo(tarolo, { ujMag, most = () => Date.now() }) {
     return adat;
   }
 
-  /** Adatművelet (terv 5.4): friss olvasás → elemzés → fn → vágás → írás; sérült kulcsnál előbb a nyers érték a HIBAS kulcsra. */
+  /**
+   * Adatművelet (terv 5.4): friss olvasás → elemzés → fn → vágás → írás. Sérült vagy javított kulcsnál előbb a nyers érték a HIBAS
+   * kulcsra (kivéve, ha csak ablakon kívüli régi nap esett ki); a sérült helyére írt alapérték atallva: igaz (ép v2 haladás mellett fut).
+   * Igaz, ha az adat a tárolóban van (írva, vagy nem kellett írni); hamis csak-olvasható adatnál és írási hibánál / csak-memória módban.
+   */
   function adatIr(fn) {
     if (csakOlvas) return false;
     const o = olvas(ADAT_KULCS);
@@ -75,28 +83,31 @@ export function keszitTarolo(tarolo, { ujMag, most = () => Date.now() }) {
       const b = betoltAdat(nyers, { most: most() });
       adatCsak = b.forras === 'csakOlvas';
       if (adatCsak) { adat = b.adat; return false; }
-      if (b.forras === 'uj' && nyers !== null) probal(ADAT_HIBAS_KULCS, nyers.length > MAX_MERET ? nyers.slice(0, MAX_MERET) : nyers);
-      adat = b.adat;
+      if (b.forras === 'uj' || (b.forras === 'javitott' && b.javitottMezok.some(m => m !== 'napi.regi'))) probal(ADAT_HIBAS_KULCS, nyers.slice(0, MAX_MERET));
+      adat = b.forras === 'uj' ? atallvaIgaz(b.adat) : b.adat;
     } else if (adatCsak) return false;
     adat = vagNapi(fn(adat), nap(most()));
-    if (o.ok) { const s = szerializalAdat(adat); if (s !== nyers) ir(ADAT_KULCS, s); }
-    return true;
+    if (!o.ok) return false;
+    const s = szerializalAdat(adat);
+    return s === nyers || ir(ADAT_KULCS, s);
   }
-  const atallvaIgaz = a => (a.atallva ? a : { ...a, atallva: true });
 
   /**
    * A haladás-kulcs nyers értékének feldolgozása (terv 5.1, 5.2). `betolteskor`: az új haladás (nincs / sérült) azonnal íródik.
-   * `ujra`: újra talált régi mentés (D7, D39). Visszaad: a besorolás + `atallas`, vagy `{ ujra: true }`, ha az F közben megváltozott.
+   * `ujra`: újra talált régi mentés (D7, D39). `sajat`: a fül utolsó ismert F-je a feldolgozás előtt (Megerősítendő 7: ha ép v2, a
+   * FELULIRT-ra kerül az -elozo után, ha az -elozo nem ép v2 vagy a fül egy korábbi állapota). Visszaad: a besorolás + `atallas`, vagy `{ ujra: true }`, ha az F közben megváltozott.
    */
-  function feldolgoz(nyers, { betolteskor, ujra }) {
+  function feldolgoz(nyers, { betolteskor, ujra, sajat }) {
     const atallva = ujra || adatOlvas().atallva;
     const r = elemez(nyers, { ujMag, atallva });
-    allas = r.allas; utolsoNyers = nyers; csakOlvas = r.forras === 'jovobeli';
+    allas = r.allas; lat(nyers); csakOlvas = r.forras === 'jovobeli';
     const ki = (atallas = null) => ({ ...r, atallas });
     if (r.forras === 'regi') {
       // a -elozo szabályt nem hívja (a v1 másolata az M); minden más írás előtt az -elozo ép v2-je a FELULIRT-ra
-      const e = olvas(ELOZO_KULCS);
-      if (e.ok && besorol(e.ertek) === 'ep') felulirtba(e.ertek);
+      // a fül saját v2-je utána, ha az -elozo nem ép v2, vagy csak a fül egy korábbi állapota (így a frissebb nyer)
+      const e = olvas(ELOZO_KULCS), ep = e.ok && besorol(e.ertek) === 'ep';
+      if (ep) felulirtba(e.ertek);
+      if (sajat !== null && besorol(sajat) === 'ep' && (!ep || ismert.has(nyom(e.ertek)))) felulirtba(sajat);
       const atallas = atallva ? 'ujraTalalt' : 'elso';
       const m = olvas(REGI_MENTES_KULCS);
       if (m.ok && m.ertek === null && !ir(REGI_MENTES_KULCS, nyers)) return ki(atallas); // csak memória: v2 sem íródik
@@ -115,8 +126,9 @@ export function keszitTarolo(tarolo, { ujMag, most = () => Date.now() }) {
   /** Feldolgozás újrakezdéssel, ha az F a két írás közt megváltozott (régi fül; D39: utána „újra talált” módban). */
   function feldolgozUjra(olvasott, opciok) {
     let nyers = olvasott, ujra = opciok.ujra;
+    const sajat = utolsoNyers;
     for (let i = 0; i < MAX_UJRA; i++) {
-      const r = feldolgoz(nyers, { ...opciok, ujra });
+      const r = feldolgoz(nyers, { ...opciok, ujra, sajat });
       if (!r.ujra) return r;
       ujra ||= r.regi;
       const o = olvas(KULCS);
@@ -141,23 +153,23 @@ export function keszitTarolo(tarolo, { ujMag, most = () => Date.now() }) {
     csakOlvas: () => csakOlvas,
     adatCsakOlvas: () => csakOlvas || adatCsak,
 
-    /** Átmenet alkalmazása: ütközésnél frissít és nem alkalmaz (talált régi F → „újra talált” út); sikeres változásnál egy írás. */
+    /** Átmenet alkalmazása: ütközésnél frissít és nem alkalmaz (talált régi F → az adat atallva-ja szerint, mint a betolt); sikeres változásnál egy írás. */
     alkalmaz(atmenet) {
       if (csakOlvas) return { allas, esemenyek: [], hiba: 'csakOlvas', kovetkezo: { folytat: false } };
       const o = olvas(KULCS);
       if (o.ok && o.ertek !== utolsoNyers) {
-        const r = feldolgozUjra(o.ertek, { betolteskor: false, ujra: true });
+        const r = feldolgozUjra(o.ertek, { betolteskor: false, ujra: false });
         return { allas, esemenyek: [], frissitve: true, torolve: r.forras === 'nincs', forras: r.forras, atallas: r.atallas, kovetkezo: { folytat: false } };
       }
       const r = atmenet(allas);
       if (r.hiba || r.allas === allas) return r;
       allas = r.allas;
       const s = szerializal(allas);
-      if (ir(KULCS, s)) utolsoNyers = s;
+      if (ir(KULCS, s)) lat(s);
       return r;
     },
 
-    /** Adatművelet: fn(adat) → új adat; csak-olvasható adatnál nem ír, hamisat ad. */
+    /** Adatművelet: fn(adat) → új adat; hamis, ha nem került a tárolóba (csak-olvasható adat, írási hiba, csak-memória mód). */
     modositAdat: fn => adatIr(fn),
     /** Az adatkulcs újraolvasása (a `storage` eseményhez). */
     frissitAdat: () => adatOlvas(),
@@ -175,7 +187,7 @@ export function keszitTarolo(tarolo, { ujMag, most = () => Date.now() }) {
       }
       torol(ELOZO2_KULCS);
       const s = szerializal(allas);
-      if (ir(KULCS, s)) utolsoNyers = s;
+      if (ir(KULCS, s)) lat(s);
       adatIr(atallvaIgaz);
       return allas;
     },

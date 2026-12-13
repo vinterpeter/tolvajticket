@@ -338,3 +338,13 @@ Deno.test('Adatok törlése (torolAdatok, terv 3.3) – stat, modell, a napi a m
   const [szerializalAdat, betoltAdatFv, ujAdat] = await kell();
   ervenyes(r, szerializalAdat, betoltAdatFv, ujAdat);
 });
+
+// MEGÁLLÍTVA: a SER-06 (adat) meglévő állítása (1 000 érvényes nap → forras 'javitott', 224. sor) ezzel ütközik; a koordinátor dönt.
+// Ha a SER-06 elvárása 'ep'-re vált: az adat.js betoltAdat-ban a 'napi.regi' jelölés kiszűrése a forras és a javitottMezok elől, és az ignore törlése.
+Deno.test({ name: 'E2-JAV-4 – az ablakból kieső, egyébként érvényes napi kulcs csendben vágva: forras ep, nincs javított mező; a jövőbeli kulcs és a hibás érték továbbra is javítás', ignore: true }, async () => {
+  const r = await betoltAdat(mod(o => { o.napi = { [eltol(MA, -30)]: [1, 60, 0], [eltol(MA, -400)]: [2, 120, 1], [MA]: [2, 600, 0] }; }));
+  is(r.forras, 'ep', JSON.stringify(r.javitottMezok)); eq(r.javitottMezok, []); eq(Object.keys(r.adat.napi), [MA]);
+  javitva(await betoltAdat(mod(o => { o.napi = { [eltol(MA, 1)]: [1, 60, 0] }; })), 'napi');
+  is((await betoltAdat(mod(o => { o.napi = { [eltol(MA, 1)]: [1, 60, 0] }; }))).forras, 'javitott');
+  is((await betoltAdat(mod(o => { o.napi = { [eltol(MA, -30)]: [1, 60, 0], [MA]: [2, 600, -1] }; }))).forras, 'javitott');
+});

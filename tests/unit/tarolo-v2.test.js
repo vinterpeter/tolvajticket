@@ -612,3 +612,87 @@ Deno.test('E2-REG-3b – Új játék ép v2 haladás mellett: az -elozo-n álló
   const jovo = V2_K2({ v: 3 }); const s2 = hamis({ [K.F]: V2_K2(), [K.E1]: jovo, [K.ADAT]: ADAT_EP() }); const t2 = keszit(s2); t2.betolt(); t2.ujJatek(5);
   is(s2.getItem(K.E1), jovo);
 });
+
+// ---------------------------------------------------------------- E2-JAV-1…8 (az E2 kódreview S3/S4 tételei)
+
+Deno.test('E2-JAV-1a – Megerősítendő 7 hiányzó -elozo mellett: a nyitott új fül következő írási kísérleténél a fül legutóbbi saját v2-je a FELULIRT-on', () => {
+  const { st, tar } = migralt(); ok(!tar.alkalmaz(noveles).hiba); ok(!tar.alkalmaz(noveles).hiba);
+  const sajat = st.getItem(K.F); is(JSON.parse(sajat).penz, 3002); is(st.getItem(K.E1), null);
+  st.kivulrol(K.F, K1); // a régi fül megerősített Új játéka (nem látta a v2-t: -elozo nincs)
+  const r = tar.alkalmaz(noveles);
+  is(r.frissitve, true); is(r.atallas, 'ujraTalalt');
+  is(st.getItem(K.FEL), sajat, 'a fül utolsó v2-je a FELULIRT-on');
+  is(st.getItem(K.M), K2); is(json(st, K.F).fugg.filter(x => x.t === 'atallas').length, 0);
+});
+Deno.test('E2-JAV-1b – elavult -elozo mellett a fül saját, frissebb v2-je nyer (az -elozo másolása után íródik)', () => {
+  const { st, tar } = migralt(); const elavult = st.getItem(K.F);
+  st.kivulrol(K.E1, elavult); // a régi fül egyszer látta a v2-t
+  ok(!tar.alkalmaz(noveles).hiba); const sajat = st.getItem(K.F); ok(sajat !== elavult);
+  st.kivulrol(K.F, K1);
+  is(tar.alkalmaz(noveles).atallas, 'ujraTalalt');
+  is(st.getItem(K.FEL), sajat, 'a saját v2 nyer');
+  const fel = irasokKulcsra(st, K.FEL).map(x => x.v); is(fel.at(-1), sajat);
+  is(st.getItem(K.E1), elavult, 'az -elozo érintetlen');
+});
+Deno.test('E2-JAV-1c – ugyanez a betolt újrafuttatásakor (D39-út, ugyanaz a tároló); ha a fül utolsó írása nem ép v2, a FELULIRT nem változik; a FELULIRT kvótahibája nem akadályoz', () => {
+  const { st, tar } = migralt(); ok(!tar.alkalmaz(noveles).hiba); const sajat = st.getItem(K.F);
+  st.kivulrol(K.F, K1);
+  is(tar.betolt().atallas, 'ujraTalalt'); is(st.getItem(K.FEL), sajat);
+  // friss fül (még nem írt): nincs saját v2 → a FELULIRT nem íródik
+  const m = migralt(); m.st.kivulrol(K.F, K1); const t = keszit(m.st); is(t.betolt().atallas, 'ujraTalalt'); is(m.st.getItem(K.FEL), null);
+  // a FELULIRT nem írható: az út lefut, nincs csak-memória mód
+  const q = migralt(); ok(!q.tar.alkalmaz(noveles).hiba); q.st.dobIr.add(K.FEL); q.st.kivulrol(K.F, K1);
+  is(q.tar.alkalmaz(noveles).atallas, 'ujraTalalt'); is(q.tar.mentesiHiba(), false); ok(v2Szoveg(q.st.getItem(K.F)));
+  // D39 az alkalmaz útján: a FELULIRT írása közben a régi fül újra ír → újrapróba, a saját v2 marad a FELULIRT-on
+  const d = migralt(); ok(!d.tar.alkalmaz(noveles).hiba); const s2 = d.st.getItem(K.F); d.st.kivulrol(K.F, K1);
+  let egyszer = false; d.st.utan = (k, _v, s) => { if (k === K.FEL && !egyszer) { egyszer = true; s.kivulrol(K.F, K1.replace('1234567', '4242')); } };
+  is(d.tar.alkalmaz(noveles).atallas, 'ujraTalalt'); ok(egyszer); is(d.st.getItem(K.FEL), s2); is(json(d.st, K.F).kovMag, 4242);
+});
+
+const ROSSZ_CELLA = () => ADAT_EP({ stat: { kulcsminta: [[3, 2, 1, 0, 4, 120, -1], [2, 1, 1, 0, 1, 60, 0], [0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]] } });
+Deno.test('E2-JAV-3a – javított adatkulcs (egy hibás stat cella): a visszaírás előtt a nyers érték a HIBAS kulcsra (betöltéskor és modositAdat-nál)', () => {
+  const nyers = ROSSZ_CELLA();
+  const st = hamis({ [K.F]: V2_K2(), [K.ADAT]: nyers }); keszit(st).betolt();
+  is(st.getItem(K.HIBAS), nyers, 'a nyers érték megmaradt');
+  const ir = st.irasok(); ok(ir.findIndex(x => x.k === K.HIBAS) >= 0 && ir.findIndex(x => x.k === K.HIBAS) < ir.findIndex(x => x.k === K.ADAT), 'előbb a HIBAS');
+  eq(json(st, K.ADAT).stat.kulcsminta, [0, 1, 2, 3].map(() => [0, 0, 0, 0, 0, 0, 0]));
+  const s2 = hamis({ [K.F]: V2_K2(), [K.ADAT]: ADAT_EP() }); const t2 = keszit(s2); t2.betolt();
+  s2.kivulrol(K.ADAT, nyers); t2.modositAdat(a => a); is(s2.getItem(K.HIBAS), nyers);
+  // a HIBAS kvótahibája nem akadályoz
+  const s3 = hamis({ [K.F]: V2_K2(), [K.ADAT]: nyers }); s3.dobIr.add(K.HIBAS); const t3 = keszit(s3); t3.betolt(); is(t3.mentesiHiba(), false); is(json(s3, K.ADAT).atallva, true);
+});
+Deno.test('E2-JAV-3b – ha a javítás egyetlen oka az ablakból kieső régi nap, nincs HIBAS-írás (egy korábbi valódi hiba másolata megmarad)', () => {
+  const regiNap = '2026-10-01';
+  const st = hamis({ [K.F]: V2_K2(), [K.ADAT]: ADAT_EP({ napi: { [regiNap]: [1, 60, 0], [MA]: [2, 600, 0] } }), [K.HIBAS]: 'korábbi' });
+  keszit(st).betolt();
+  is(st.getItem(K.HIBAS), 'korábbi'); eq(irasokKulcsra(st, K.HIBAS), []); ok(!(regiNap in json(st, K.ADAT).napi));
+  // régi nap + valódi hiba: másolódik
+  const n2 = ADAT_EP({ napi: { [regiNap]: [1, 60, 0], [MA]: [2, 600, -3] } });
+  const s2 = hamis({ [K.F]: V2_K2(), [K.ADAT]: n2 }); keszit(s2).betolt(); is(s2.getItem(K.HIBAS), n2);
+});
+
+Deno.test('E2-JAV-5 – az alkalmaz ütközési útja az adat atallva-ja szerint dönt, mint a betolt: csak-olvasható adat (atallva hamis) mellett a talált régi F első átállást kap', () => {
+  const jovoAdat = JSON.stringify({ ...JSON.parse(ADAT_EP({ atallva: false })), v: 2 });
+  const st = hamis({ [K.F]: V2_K2(), [K.ADAT]: jovoAdat }); const tar = keszit(st); tar.betolt();
+  st.kivulrol(K.F, K2);
+  const vart = keszit(hamis(Object.fromEntries(st.t))).betolt().atallas; is(vart, 'elso', 'a betolt ugyanebből az állapotból');
+  const r = tar.alkalmaz(noveles);
+  is(r.frissitve, true); is(r.atallas, vart); eq(json(st, K.F), MIG_K2); is(st.getItem(K.ADAT), jovoAdat);
+});
+
+Deno.test('E2-JAV-6 – játék közben sérült adatkulcs: ép v2 haladás mellett az alapérték atallva: igaz, így egy később talált régi mentés újra talált útra megy', () => {
+  const st = hamis({ [K.F]: V2_K2(), [K.ADAT]: ADAT_EP() }); const tar = keszit(st); tar.betolt();
+  st.kivulrol(K.ADAT, '{{{');
+  tar.modositAdat(a => ({ ...a, sziv: MOST }));
+  is(st.getItem(K.HIBAS), '{{{'); const a = json(st, K.ADAT); is(a.atallva, true); is(a.sziv, MOST);
+  st.kivulrol(K.F, K2); is(keszit(st).betolt().atallas, 'ujraTalalt');
+});
+
+Deno.test('E2-JAV-8 – modositAdat / torolAdatok visszatérése a tényleges írás sikere: írási hibánál false', () => {
+  const st = hamis({ [K.F]: V2_K2(), [K.ADAT]: ADAT_EP() }); const tar = keszit(st); tar.betolt();
+  is(tar.modositAdat(a => napi(a, MA, 0, 1)), true);
+  is(tar.modositAdat(a => a), true, 'változás nélkül is sikeres');
+  st.dobIr.add(K.ADAT);
+  is(tar.modositAdat(a => napi(a, MA, 0, 1)), false); is(tar.mentesiHiba(), true);
+  is(tar.torolAdatok(), false, 'csak-memória módban sincs tényleges írás');
+});

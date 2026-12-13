@@ -94,11 +94,13 @@ function elemezModell(x, hiba) {
 }
 
 const ablakban = (k, ma) => ervenyesNap(k) && k <= ma && k >= napEltol(ma, 1 - NAPI_ABLAK);
+const napiSorOk = sor => Array.isArray(sor) && sor.length === 3 && NAPI_MAX.every((max, i) => egesz(sor[i], 0, max));
 function elemezNapi(x, ma, hiba) {
   const ki = {};
   if (!simaObjektum(x)) { hiba('napi'); return ki; }
   for (const k of Object.keys(x)) {
     const sor = x[k];
+    if (ervenyesNap(k) && k < napEltol(ma, 1 - NAPI_ABLAK) && napiSorOk(sor)) { hiba('napi.regi'); continue; } // ép, csak az ablakból kiesett: nem kell HIBAS-másolat
     if (!ablakban(k, ma) || !Array.isArray(sor)) { hiba('napi'); continue; }
     if (sor.length !== 3) hiba(`napi.${k}`);
     ki[k] = NAPI_MAX.map((max, i) => (egesz(sor[i], 0, max) ? sor[i] : (hiba(`napi.${k}`), 0)));

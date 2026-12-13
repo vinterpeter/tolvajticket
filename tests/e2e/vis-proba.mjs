@@ -114,6 +114,22 @@ try {
     for (const [k, v] of Object.entries(IDEGEN)) egyezik(`idegen kulcs ${k}`, await olvas(ujl, k), v);
     await ctx.close();
   });
+
+  await figyelmeztet('E2-JAV-7 – a `storage` esemény után a kezdőképernyő a frissült haladás szerint kínál „Folytatás”-t', async () => {
+    const ctx = await kontextus();
+    await elokeszit(ctx, {});
+    const ujl = await ujLap(ctx, 'uj'); // üres tároló: új haladás, nincs „Folytatás”
+    await ujl.getByRole('button', { name: 'Kezdés' }).click();
+    ellenor((await ujl.getByRole('button', { name: 'Folytatás' }).count()) === 0, 'üres tárolónál nincs „Folytatás”');
+    const masik = await ctx.newPage(); await masik.goto(srv.url + '/regi/regi-commit.txt');
+    const v2 = JSON.stringify({ v: 2, penz: 3000, hirnev: 55, keszek: ['TT-101', 'TT-102', 'TT-201', 'TT-202'], eszkozok: ['drotvago', 'jelzavaro'], ruhak: ['kapucnis', 'bohoc'],
+      autok: ['kombi'], ruha: 'bohoc', auto: 'kombi', munka: null, kovMag: 99, jelvenyek: { 'teljesitve-1': 'korabban', 'teljesitve-2': 'korabban' }, szamlalok: {},
+      latott: ['szint-1', 'szint-2', 'szint-3'], fugg: [] });
+    await masik.evaluate(([k, v]) => localStorage.setItem(k, v), [KULCS.F, v2]); // egy másik fül haladást írt
+    const lett = await ujl.getByRole('button', { name: 'Folytatás' }).waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+    ellenor(lett, 'a `storage` esemény után megjelenik a „Folytatás”');
+    await ctx.close();
+  });
 } catch (e) { bukik(`kivétel: ${e.stack ?? e}`); }
 finally { await b?.close(); await srv.close(); }
 if (naplo.length) bukik('„mindig elvárt” sértés:\n' + [...new Set(naplo)].join('\n'));

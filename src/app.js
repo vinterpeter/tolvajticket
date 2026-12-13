@@ -401,7 +401,7 @@ async function feladom() {
 }
 
 window.addEventListener('storage', e => {
-  if (e.key === KULCS) { const r = tar.alkalmaz(a => ({ allas: a })); if (r.frissitve) rajzol(); }
+  if (e.key === KULCS) { const r = tar.alkalmaz(a => ({ allas: a })); if (r.frissitve) { betoltes.forras = r.forras; rajzol(); } }
   else if (e.key === ADAT_KULCS) tar.frissitAdat();
 });
 const teszt = telepitTesztKampo({ allas, tar, makett: () => makett, general, TICKET, hang, adat: tar.adat });
