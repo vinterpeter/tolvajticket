@@ -12,6 +12,16 @@ IKONOK.korona = { w: 2.2, el: [['path', { d: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5
 IKONOK.szulo = { w: 2.2, el: [['circle', { cx: '9', cy: '7', r: '3' }], ['path', { d: 'M3.5 20a5.5 5.5 0 0 1 11 0' }], ['circle', { cx: '17', cy: '10', r: '2.3' }], ['path', { d: 'M14.5 20a4 4 0 0 1 7 -2.5' }]] };
 IKONOK.zene = { w: 2.2, el: [['path', { d: 'M9 18V5l11-2v13' }], ['circle', { cx: '6', cy: '18', r: '3' }], ['circle', { cx: '17', cy: '16', r: '3' }]] };
 
+// Feladványtípus-ikonok a jelvényérmékre (E8b): kábel, riasztó, GPS-tű, kamera, óra, széftárcsa, közlekedési lámpa.
+IKONOK.kabel = { w: 2.2, el: [['path', { d: 'M9 2.5v4.5M15 2.5v4.5' }], ['path', { d: 'M6 7h12v4a6 6 0 0 1-12 0z' }], ['path', { d: 'M12 17v4.5' }]] };
+IKONOK.riaszto = { w: 2.2, el: [['path', { d: 'M6.5 18v-5.5a5.5 5.5 0 0 1 11 0V18' }], ['path', { d: 'M4 18h16v3H4z' }], ['path', { d: 'M12 2.5v2.5M3.5 6.5L5.5 8M20.5 6.5L18.5 8' }]] };
+IKONOK.gps = { w: 2.2, el: [['path', { d: 'M12 21.5s-7-7-7-12a7 7 0 0 1 14 0c0 5-7 12-7 12z' }], ['circle', { cx: '12', cy: '9.5', r: '2.6' }]] };
+IKONOK.kamera = { w: 2.2, el: [['path', { d: 'M3 8h4l2-3h6l2 3h4v11H3z' }], ['circle', { cx: '12', cy: '13.5', r: '3.5' }]] };
+IKONOK.ora = { w: 2.2, el: [['circle', { cx: '12', cy: '12', r: '9' }], ['path', { d: 'M12 7v5l3.5 2' }]] };
+IKONOK.tarcsa = { w: 2.2, el: [['circle', { cx: '12', cy: '12', r: '9' }], ['circle', { cx: '12', cy: '12', r: '3' }], ['path', { d: 'M12 3v3M21 12h-3M12 21v-3M3 12h3' }]] };
+IKONOK.lampa = { w: 2.2, el: [['rect', { x: '7.5', y: '2', width: '9', height: '20', rx: '3' }], ['circle', { cx: '12', cy: '7', r: '1.6' }], ['circle', { cx: '12', cy: '12', r: '1.6' }], ['circle', { cx: '12', cy: '17', r: '1.6' }]] };
+IKONOK.bezar = { w: 2.8, el: [['path', { d: 'M6 6l12 12M18 6L6 18' }]] };
+
 export function ikon(nev, meret = 24) {
   const i = IKONOK[nev];
   const svg = document.createElementNS(NS, 'svg');

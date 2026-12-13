@@ -1,9 +1,12 @@
-// A motivációs felület (E8): cél-sáv, ünneplés, Jelvényfal, Történet, Fejlődésem, szülői kérdés és szülői sarok, lezáró.
+// A motivációs felület (E8, E8b): cél-sáv, ünneplés, Jelvényfal, Történet, Fejlődésem, szülői kérdés és szülői sarok, lezáró.
 // Az „A · Képregény-panel” tokenjeivel (tokens.css); a szövegek az ideiglenes szoveg-tervezet.js-ből. Ezek a mondatok nincsenek
 // felvéve, ezért itt semmi nem kerül a felolvasásba (az E7/E9 köti be). Minden érintési felület ≥ 44 × 44 CSS px.
 import { el, ures } from './dom.js';
 import { ikon } from './ikonok.js';
+import { bagoly, helyszinKep, jelenetKep } from './rajzok.js';
 import { celSav, csillag } from '../motivacio.js';
+import { falModell, gyakorloHely } from '../jelvenyfal.js';
+import { szint } from '../state.js';
 import { JELVENYEK, JELVENY_IDK, FELADVANY_TIPUSOK } from '../data/jelvenyek.js';
 import { kerdezo, ellenoriz, tipusSor, hetiSorok, osszefoglalo, fajlnev } from '../szulo.js';
 import { KORLAT_DB, KORLAT_PERC } from '../data/szamok.js';
@@ -20,11 +23,13 @@ export const TOVABB_TILTAS_MS = 600;  // az ünneplés „Tovább” gombja megj
 
 // ---------- közös elemek ----------
 
-/** Egy jelvény érme: a fajta szerinti szín és ikon; a nem megszerzett halvány. */
+const TIPUS_IKON = { kulcsminta: 'zart', szampar: 'kabel', aramkor: 'riaszto', robot: 'gps', allkep: 'kamera', fajlkereso: 'ora', kodfejto: 'tarcsa', zoldhullam: 'lampa' };
+
+/** Egy jelvény érme: a fokozat / fajta színe, rajta a feladványtípus ikonja (helyszínnél pipa / szem, Finálénál csillag); a nem megszerzett halvány. */
 export function erem(id, megvan = true, meret = 64) {
   const m = META[id] ?? { fajta: 'finale' };
   const fajta = m.fajta === 'feladvany' ? m.fok : m.fajta;
-  const ik = m.fajta === 'feladvany' ? 'hirnev' : m.fajta === 'teljesitve' ? 'kesz' : m.fajta === 'eszrevetlen' ? 'szem' : 'korona';
+  const ik = m.fajta === 'feladvany' ? TIPUS_IKON[m.tipus] ?? 'hirnev' : m.fajta === 'teljesitve' ? 'kesz' : m.fajta === 'eszrevetlen' ? 'szem' : 'hirnev';
   return el('span', { class: `mv-erem mv-erem-${fajta}${megvan ? '' : ' mv-erem-ki'}`, style: `--m:${meret}px`, 'aria-hidden': 'true' }, ikon(ik, Math.round(meret * 0.5)));
 }
 
@@ -32,6 +37,9 @@ function csillagSor(n) {
   return el('span', { class: 'mv-csillagok', role: 'img', 'aria-label': csillagCimke(n) },
     [0, 1, 2, 3].map(i => el('span', { class: i < n ? 'be' : 'ki' }, i < n ? '★' : '☆')));
 }
+
+/** A gyerek kérte-e a mozgás csökkentését (`prefers-reduced-motion: reduce`): akkor az ünneplés mozdulatlan. */
+const mozgasOk = () => { try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; } };
 
 /** Teljes képernyős réteg; a `zar` leveszi. */
 function reteg(tartalom, osztaly = '') {
@@ -55,30 +63,41 @@ export function celSavElem(haladas) {
 
 // ---------- ünneplés ----------
 
+/** Képregénykocka: a kép, opcionálisan matrica vagy Bagoly főnök a sarkában. */
+const kocka = (kep, ...rajta) => el('figure', { class: 'mv-kocka' }, kep, ...rajta);
+const bagolyPortre = () => el('span', { class: 'mv-bagoly-portre' }, bagoly());
+
 function unnepTartalom(elem) {
   if (elem.t === 'szint') {
-    const n = elem.n;
-    return [el('div', { class: 'tt-cim mv-nagy' }, F.unnep.szintlepes), el('div', { class: 'tt-szint mv-szintjel tt-cim' }, szintCim(n)),
-      el('p', {}, elerted(n)), el('p', {}, F.unnep.ujKuldetesek),
-      HELYSZIN_NEV[n] ? el('div', { class: 'mv-helyszin tt-kartya' }, el('b', {}, ujHelyszin(n)), el('span', {}, HELYSZIN_LEIRAS[n])) : null];
+    const n = elem.n, uj = HELYSZIN_NEV[n];
+    return [el('div', { class: 'tt-cim mv-u-cim' }, F.unnep.szintlepes), el('div', { class: 'tt-szint mv-szintjel tt-cim' }, szintCim(n)),
+      el('div', { class: 'mv-u-sor' },
+        uj ? kocka(helyszinKep(n), el('span', { class: 'mv-uj tt-cim' }, 'Új!')) : null,
+        el('div', { class: 'tt-buborek mv-u-szoveg' }, el('p', {}, elerted(n)), uj ? el('p', { class: 'mv-u-hely' }, ujHelyszin(n)) : null,
+          uj ? el('p', { class: 'mv-u-leiras' }, HELYSZIN_LEIRAS[n]) : null, el('p', {}, F.unnep.ujKuldetesek)))];
   }
-  if (elem.t === 'jelenet') return jelenet(JELENET_SZOVEG[elem.id]);
+  if (elem.t === 'jelenet') return jelenet(elem.id);
   if (elem.t === 'jelvenyek') {
     const ids = elem.ids.filter(id => JELVENY_SZOVEG[id]);
-    return [el('div', { class: 'tt-cim mv-nagy' }, ids.length > 1 ? F.unnep.jelvenyTobb : F.unnep.jelveny1), jelvenyLista(ids)];
+    return [el('div', { class: 'tt-cim mv-u-cim' }, ids.length > 1 ? F.unnep.jelvenyTobb : F.unnep.jelveny1), jelvenyLista(ids)];
   }
   if (elem.t === 'atallas') {
     const ids = (elem.jelvenyek ?? []).filter(id => JELVENY_SZOVEG[id]);
     const kulcs = elem.finale ? 'atallas-finale' : ids.length ? 'atallas-jelvennyel' : 'atallas-jelveny-nelkul';
-    return [...jelenet(JELENET_SZOVEG[kulcs]), ids.length ? el('div', { class: 'mv-alcim' }, F.unnep.marMegvan) : null, ids.length ? jelvenyLista(ids) : null];
+    return [...jelenet(kulcs), ids.length ? el('div', { class: 'mv-alcim' }, F.unnep.marMegvan) : null, ids.length ? jelvenyLista(ids, true) : null];
   }
   return [];
 }
-const jelenet = j => [el('div', { class: 'tt-cim mv-nagy' }, j?.cim ?? ''),
-  el('div', { class: 'mv-bagoly' }, el('span', { class: 'mv-bagoly-arc tt-cim', 'aria-hidden': 'true' }, 'B'),
-    el('div', { class: 'tt-buborek mv-mondatok' }, (j?.mondatok ?? []).map(m => el('p', {}, m))))];
-const jelvenyLista = ids => el('div', { class: 'mv-jelvenylista' },
-  ids.map(id => el('div', { class: 'mv-jelveny-kicsi' }, erem(id, true, 56), el('span', {}, JELVENY_SZOVEG[id].nev))));
+/** Jelenet: cím, a jelenet képe Bagoly főnökkel, a buborékban a mondatok. */
+function jelenet(id) {
+  const j = JELENET_SZOVEG[id], kep = jelenetKep(id);
+  return [el('div', { class: 'tt-cim mv-u-cim' }, j?.cim ?? ''),
+    el('div', { class: 'mv-u-sor' }, kep ? kocka(kep, bagolyPortre()) : bagolyPortre(),
+      el('div', { class: 'tt-buborek mv-u-szoveg mv-mondatok' }, (j?.mondatok ?? []).map(m => el('p', {}, m))))];
+}
+/** Az érmék egymás után pattannak be (`--i` a késleltetés sorszáma). */
+const jelvenyLista = (ids, kicsi = false) => el('div', { class: `mv-jelvenylista${kicsi ? ' mv-jl-kicsi' : ''}` },
+  ids.map((id, i) => el('div', { class: 'mv-jelveny-kicsi', style: `--i:${i}` }, el('span', { class: 'mv-erem-tarto' }, erem(id, true, kicsi ? 60 : 88)), el('span', {}, JELVENY_SZOVEG[id].nev))));
 
 /**
  * Az ünneplés rétege egy függő elemmel; a Promise a „Tovább”-ra teljesül. A gomb megjelenés után `TOVABB_TILTAS_MS`-ig és az első
@@ -90,21 +109,57 @@ export function unnepReteg(elem) {
     const gomb = el('button', { class: 'tt-gomb tt-gomb-fo mv-tovabb', 'data-teszt': 'unnep-tovabb', disabled: true,
       onclick: () => { if (gomb.disabled || kesz_) return; kesz_ = true; gomb.disabled = true; r.remove(); kesz(); } }, F.tovabb);
     setTimeout(() => { if (!kesz_) gomb.disabled = false; }, TOVABB_TILTAS_MS);
-    const r = reteg(el('div', { class: 'tt-kartya mv-unnep', role: 'dialog', 'aria-label': elem.t, 'data-unnep': elem.t }, unnepTartalom(elem), gomb), 'mv-unnep-reteg');
+    const r = reteg(el('div', { class: `mv-unnep mv-unnep-${elem.t}`, role: 'dialog', 'aria-label': elem.t, 'data-unnep': elem.t }, unnepTartalom(elem), gomb),
+      `mv-unnep-reteg${mozgasOk() ? ' mv-mozgas' : ''}`);
   });
 }
 
 // ---------- Jelvényfal, Történet, Fejlődésem ----------
 
+const rovidDatum = d => megszerezve(d).replace(/^[^:]*:\s*/, ''); // „2026. 12. 12.” / „korábban”
+const resz = id => JELVENY_SZOVEG[id].nev.split(' – ').pop(); // a polcon a név fokozat-része („bronz”, „teljesítve”)
+
+function szamlaloElem(sz) {
+  const [n, k] = sz.split('/').map(Number);
+  return el('span', { class: 'mv-szamlalo', 'data-teszt': 'szamlalo' }, el('span', { class: 'mv-mini-sav' }, el('i', { style: `width:${Math.round((100 * n) / k)}%` })), el('b', {}, sz));
+}
+
+/** Részlet-réteg egy csempéhez: név, feltétel, számláló, és hol gyakorolható (megszerzettnél a dátum). Koppintásra zár. */
+function reszlet(c, sz) {
+  const t = JELVENY_SZOVEG[c.id], hely = gyakorloHely(c.id, sz);
+  const zar = () => r.remove();
+  const r = reteg(el('div', { class: 'tt-kartya mv-reszlet', role: 'dialog', 'aria-label': t.nev, 'data-teszt': 'jelveny-reszlet', 'data-jelveny': c.id },
+    erem(c.id, c.megvan, 96), el('h2', { class: 'tt-cim' }, t.nev), el('p', { class: 'mv-r-feltetel' }, t.feltetel),
+    c.szamlalo ? szamlaloElem(c.szamlalo) : null,
+    c.megvan ? el('p', { class: 'mv-r-datum' }, ikon('kesz', 22), megszerezve(c.datum))
+      : hely.length ? el('div', { class: 'mv-r-hely' }, el('b', {}, 'Itt gyakorolhatod:'),
+        el('div', { class: 'mv-r-helyek' }, hely.map(h => el('span', { class: 'mv-r-helyszin', 'data-helyszin': h.fok }, helyszinKep(h.fok), HELYSZIN_NEV[h.fok])))) : null,
+    el('button', { class: 'tt-gomb tt-gomb-fo', 'data-teszt': 'reszlet-bezar', onclick: zar }, F.szuloKerdes.rendben)), 'mv-reszlet-reteg');
+  r.addEventListener('click', e => { if (e.target === r) zar(); });
+}
+
+/** Jelvényfal: „Legközelebb” sor, polcok (típusonként bronz–ezüst–arany, helyszínek, Finálé); a csempére koppintva részlet. */
 export function jelvenyfal(gyoker, haladas) {
-  const j = haladas.jelvenyek ?? {}, db = JELVENY_IDK.filter(id => Object.hasOwn(j, id)).length;
+  const m = falModell(haladas), sz = szint(haladas.hirnev ?? 0), cs = Object.fromEntries(m.polcok.flatMap(p => p.csempek).map(c => [c.id, c]));
+  const db = Object.values(cs).filter(c => c.megvan).length;
+  const csempe = (c, nev, nagy = false) => el('button', { class: `mv-csempe${c.megvan ? ' mv-megvan' : ''}${nagy ? ' mv-csempe-nagy' : ''}`, 'data-jelveny': c.id, 'data-megvan': String(c.megvan),
+    onclick: () => reszlet(c, sz) }, erem(c.id, c.megvan, nagy ? 64 : 52), el('b', { class: 'mv-cs-nev' }, nev),
+  c.megvan ? el('span', { class: 'mv-datum' }, ikon('kesz', 14), rovidDatum(c.datum))
+    : [el('span', { class: 'mv-feltetel' }, JELVENY_SZOVEG[c.id].feltetel), c.szamlalo ? szamlaloElem(c.szamlalo) : null]);
+  const polc = p => {
+    const tipus = META[p.csempek[0].id]?.tipus;
+    const fej = el('div', { class: 'tt-oszlopcim mv-polc-cim' }, ikon(tipus ? TIPUS_IKON[tipus] : p.id === 'finale' ? 'hirnev' : 'kesz', 22), el('span', { class: 'tt-cim' }, p.cim));
+    const torzs = p.id === 'helyszinek'
+      ? el('div', { class: 'mv-hely-oszlopok' }, [1, 2, 3, 4, 5, 6].map(n => el('div', { class: 'mv-hely-oszlop' }, el('span', { class: 'mv-hely-nev' }, HELYSZIN_NEV[n]),
+        csempe(cs[`teljesitve-${n}`], resz(`teljesitve-${n}`)), csempe(cs[`eszrevetlen-${n}`], resz(`eszrevetlen-${n}`)))))
+      : el('div', { class: 'mv-polc-csempek' }, p.csempek.map(c => csempe(c, p.id === 'finale' ? JELVENY_SZOVEG[c.id].nev : resz(c.id))));
+    return el('section', { class: `mv-polc mv-polc-${p.id === 'helyszinek' || p.id === 'finale' ? p.id : 'tipus'}`, 'data-polc': p.id }, fej, torzs, el('div', { class: 'mv-polc-deszka' }));
+  };
   gyoker.append(el('div', { class: 'mv-fej' }, el('h2', { class: 'tt-cim' }, F.jelvenyfal.cim), el('span', { class: 'tt-chip tt-chip-id' }, `${db} / ${JELVENY_IDK.length}`)),
     el('p', { class: 'mv-bevezeto' }, F.jelvenyfal.bevezeto),
-    el('div', { class: 'mv-fal' }, JELVENY_IDK.map(id => {
-      const van = Object.hasOwn(j, id), sz = JELVENY_SZOVEG[id];
-      return el('div', { class: `mv-csempe ${van ? 'tt-kartya' : 'tt-kartya-zart'}`, 'data-jelveny': id, 'data-megvan': String(van) },
-        erem(id, van), el('b', {}, sz.nev), el('span', { class: van ? 'mv-datum' : 'mv-feltetel' }, van ? megszerezve(j[id]) : sz.feltetel));
-    })));
+    m.legkozelebb.length ? el('section', { class: 'mv-legkozelebb', 'data-teszt': 'legkozelebb' }, el('h3', { class: 'tt-cim' }, 'Legközelebb'),
+      el('div', { class: 'mv-lk-sor' }, m.legkozelebb.map(id => csempe(cs[id], JELVENY_SZOVEG[id].nev, true)))) : null,
+    el('div', { class: 'mv-fal' }, m.polcok.map(polc)));
 }
 
 export function tortenet(gyoker, haladas) {
@@ -141,7 +196,7 @@ export function lezaro(gyoker, { onFul }) {
   const gomb = (k, nev, ik) => el('button', { class: 'tt-gomb tt-gomb-masod', 'data-lezaro-ful': k, onclick: () => onFul(k) }, ikon(ik, 22), nev);
   gyoker.append(el('div', { class: 'mv-lezaro-tarto' }, el('div', { class: 'tt-kartya mv-lezaro', 'data-teszt': 'lezaro' },
     el('div', { class: 'tt-cim mv-nagy' }, F.lezaro.cim),
-    el('div', { class: 'mv-bagoly' }, el('span', { class: 'mv-bagoly-arc tt-cim', 'aria-hidden': 'true' }, 'B'),
+    el('div', { class: 'mv-bagoly' }, el('span', { class: 'mv-bagoly-arc' }, bagoly()),
       el('div', { class: 'tt-buborek mv-mondatok' }, el('p', {}, F.lezaro.mondat1), el('p', {}, F.lezaro.mondat2))),
     el('div', { class: 'mv-lezaro-gombok' }, gomb('jelvenyfal', F.fulek.jelvenyfal, 'jelveny'), gomb('fejlodesem', F.fulek.fejlodesem, 'fejlodes'),
       gomb('bolt', 'Bolt', 'bolt'), gomb('ruhatar', 'Ruhatár', 'ruhatar'), gomb('garazs', 'Garázs', 'garazs')))));
