@@ -2,7 +2,8 @@
 // hívja az `utem`-et 5 mp-enként és elrejtéskor), így álórával és Storage-utánzattal tesztelhető.
 import * as S from './state.js';
 import { rogzit } from './adat.js';
-import { elfogad as korlatElfogad, elfogadhato, kuldetesVege, lezaroKell, jatekidoUtem } from './idokorlat.js';
+import { elfogad as korlatElfogad, elfogadhato, kuldetesVege, lezaroKell, jatekidoUtem, korlatBeallit as korlatBeallitA, felold as feloldA } from './idokorlat.js';
+import { FELOLD_DB, FELOLD_PERC } from './data/szamok.js';
 import { lejatszhato } from './motivacio.js';
 import { nap } from './lib/nap.js';
 
@@ -26,13 +27,15 @@ export function keszitJatek({ tar, most = () => Date.now(), lathato = () => true
     return { utolso, lezaro };
   }
 
-  /** Átmenet a tárolón át; elfogadott változásnál a haladás-írás UTÁN egyetlen adatírás. */
-  function lep(atmenet) {
+  /** Átmenet a tárolón át; elfogadott változásnál a haladás-írás UTÁN egyetlen adatírás. Műveletenként egy időolvasás (`t`). */
+  function lep(atmenet, t = most()) {
     const elotte = tar.allas();
     const r = tar.alkalmaz(atmenet);
     if (r.hiba || r.frissitve || r.allas === elotte) return { ...r, utolso: false, lezaro: false };
-    return { ...r, ...adatba(r.esemenyek ?? [], most()) };
+    return { ...r, ...adatba(r.esemenyek ?? [], t) };
   }
+  /** Egy adatkulcs-művelet a mostani idővel; igaz, ha íródott. */
+  const adatMuvelet = fn => { const t = most(); return tar.modositAdat(a => fn(a, t)); };
 
   const eltolasok = () => Object.fromEntries(Object.entries(tar.frissitAdat().modell).map(([t, m]) => [t, m.e]));
 
@@ -41,11 +44,18 @@ export function keszitJatek({ tar, most = () => Date.now(), lathato = () => true
     elfogad(id) {
       const t = most(), adat = tar.frissitAdat();
       if (!elfogadhato(adat, t)) return { allas: tar.allas(), esemenyek: [], hiba: 'korlat', utolso: false, lezaro: lezaroKell(adat, t, { helyzet: 'elfogadasiKiserlet' }) };
-      return lep(a => S.elfogad(a, id));
+      return lep(a => S.elfogad(a, id), t);
     },
-    pontNyit: (i, { kezzel = false } = {}) => { const e = eltolasok(); return lep(a => S.pontNyit(a, i, { kezzel, eltolasok: e, most: most() })); },
-    probalkozas: ({ pontIndex, nyitas, proba, siker }) => lep(a => S.probalkozas(a, { pontIndex, nyitas, proba, siker, most: most() })),
-    feladom: () => lep(a => S.feladom(a, { most: most() })),
+    pontNyit: (i, { kezzel = false } = {}) => { const t = most(), e = eltolasok(); return lep(a => S.pontNyit(a, i, { kezzel, eltolasok: e, most: t }), t); },
+    probalkozas: ({ pontIndex, nyitas, proba, siker }) => { const t = most(); return lep(a => S.probalkozas(a, { pontIndex, nyitas, proba, siker, most: t }), t); },
+    feladom: () => { const t = most(); return lep(a => S.feladom(a, { most: t }), t); },
+    /** Napi korlát (szülői sarok): érvénytelen érték nem állít be semmit. */
+    korlatBeallit: ({ mod, ertek }) => adatMuvelet((a, t) => korlatBeallitA(a, { mod, ertek }, t)),
+    /** Mára +1 küldetés vagy +15 perc; egy hívás = egy növelés (ismételhető). */
+    felold: ({ db, perc } = {}) => (db || perc ? adatMuvelet((a, t) => feloldA(a, db ? { db: FELOLD_DB } : { perc: FELOLD_PERC }, t)) : false),
+    torolAdatok: () => tar.torolAdatok(),
+    /** Áll-e a lezáró képernyő az irányítópulton (betöltéskor / visszatéréskor); nem ír. */
+    lezaroAllapot() { const t = most(); return !tar.allas().munka && lezaroKell(tar.frissitAdat(), t, { helyzet: 'iranyitopult' }); },
     nyugtaz: elem => lep(a => S.nyugtaz(a, elem)),
     /** A lejátszható első függő elem, vagy null. */
     unnep({ feladvanyNyitva = false } = {}) {

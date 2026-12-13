@@ -85,3 +85,13 @@ export function lejatszhato(elem, { munkaNyitva, feladvanyNyitva }) {
 }
 
 export const nyugtaz = fugg => fugg.slice(1);
+
+const FUGG_KULCSOK = { atallas: ['t', 'jelvenyek', 'finale'], szint: ['t', 'n'], jelenet: ['t', 'id'], jelvenyek: ['t', 'ids'] };
+const sima = o => o !== null && typeof o === 'object' && !Array.isArray(o);
+/** Egy `fugg` elem kanonikus szövege (rögzített kulcssorrend; a `szerializal` és a `nyugtaz` összevetése is ezt használja). */
+export function fuggSzoveg(e) {
+  if (!sima(e) || !van(FUGG_KULCSOK, e.t)) return JSON.stringify(e);
+  const ki = {};
+  for (const k of FUGG_KULCSOK[e.t]) if (van(e, k)) ki[k] = e[k];
+  return JSON.stringify(ki);
+}

@@ -16,6 +16,10 @@ import { ikon } from './ui/ikonok.js';
 import { telepitTesztKampo, most, lathato } from './teszt-kampo.js';
 import { keszitJatek } from './jatek.js';
 import { SZ } from './szovegek.js';
+import { nap } from './lib/nap.js';
+import { naplo } from './teszt-kampo.js';
+import { FELIRAT } from './szoveg-tervezet.js';
+import { celSavElem, unnepReteg, jelvenyfal, tortenet, fejlodesem, lezaro, szuloKerdes, szuloSarok } from './ui/motivacio-ui.js';
 
 const app = document.getElementById('app');
 const veletlen = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0]; } catch { return (Date.now() * 2654435761) >>> 0; } };
@@ -28,6 +32,7 @@ try { navigator.storage?.persist?.(); } catch { /* nem támogatott */ }
 
 let kepernyo = 'kezdo', ful = 'munkak', boltFul = 'eszkoz', elinditva = false;
 let makett = null, elonezet = null, minijatekFut = null;
+let lezaroAll = jatek.lezaroAllapot(), fuggoLezaro = false, unnepMegy = false; // lezáró képernyő; a küldetés vége után, az ünneplés után áll be
 const allas = () => tar.allas();
 
 // ---------- segédek ----------
@@ -54,13 +59,13 @@ function felugro(cim, szoveg, gombSzoveg = 'Rendben') {
     document.body.append(r);
   });
 }
-function kerdes(cim, szoveg, igen, nem = 'Mégse') {
+function kerdes(cim, szoveg, igen, nem = 'Mégse', kiirtExtra = null) {
   return new Promise(kesz => {
     hang.mond(szoveg);
     const zar = v => { r.remove(); kesz(v); };
     const r = el('div', { class: 'reteg' },
       el('div', { class: 'tt-kartya felugro', role: 'dialog', 'aria-label': cim },
-        el('div', { class: 'tt-cim nagy' }, cim), el('p', {}, szoveg),
+        el('div', { class: 'tt-cim nagy' }, cim), el('p', {}, szoveg), kiirtExtra ? el('p', { style: 'font-size:17px;font-weight:400' }, kiirtExtra) : null,
         el('div', { class: 'modal gombsor', style: 'padding:0;width:auto;justify-content:center' },
           el('button', { class: 'tt-gomb tt-gomb-masod', onclick: () => zar(false) }, nem),
           el('button', { class: 'tt-gomb tt-gomb-fo', onclick: () => zar(true) }, igen))));
@@ -81,9 +86,11 @@ function muvelet(vegrehajt) {
     return r;
   }
   if (r.hiba === 'csakOlvas') { jelzes(SZ.jovobeli); return r; }
-  if (r.hiba === 'korlat') { jelzes(SZ.korlat, 'tt-figy'); return r; } // a lezáró képernyő az E8
+  if (r.hiba === 'korlat') { lezaroAll = true; kepernyo = 'iranyitopult'; ful = 'munkak'; rajzol(); return r; } // lezáró képernyő (UNN-08)
   if (tar.mentesiHiba() && !muvelet.jelezve) { muvelet.jelezve = true; jelzes(SZ.nemMent, 'tt-figy', false); }
   for (const e of r.esemenyek ?? []) esemeny(e);
+  if (r.lezaro) fuggoLezaro = true;                                               // a függő ünneplés után jelenik meg
+  if (r.utolso) jelzes(FELIRAT.utolso, 'tt-figy', false);                         // nincs felvétele: csak kiírva
   return r;
 }
 const sikerSor = [];
@@ -101,9 +108,6 @@ function esemeny(e) {
   } else if (e.tipus === 'siker') {
     hang.jelez('siker');
     sikerSor.push([SZ.sikerCim, SZ.siker(e.jutalom, e.riasztasUtan)]);
-  } else if (e.tipus === 'szintlepes') {
-    sikerSor.push([SZ.szintlepesCim, SZ.szintlepes(e.szint)]);
-    hang.jelez('szintlepes');
   } else if (e.tipus === 'menekult') {
     sikerSor.push([SZ.menekultCim, SZ.menekult]);
   } else if (e.tipus === 'vasarlas') {
@@ -112,6 +116,30 @@ function esemeny(e) {
 }
 async function sikerFelugrok() {
   while (sikerSor.length) { const [c, s] = sikerSor.shift(); await felugro(c, s); }
+}
+/** Az ünneplési sor lejátszása (a régi szintlépés-felugró helyett): amíg van lejátszható elem, réteg → Tovább → nyugtázás. */
+async function unnepek() {
+  if (unnepMegy) return;
+  unnepMegy = true;
+  try {
+    for (let i = 0; i < 20; i++) {
+      const elem = jatek.unnep({ feladvanyNyitva: !!minijatekFut });
+      if (!elem) break;
+      naplo('unnep', elem);
+      if (elem.t === 'szint') hang.jelez('szintlepes');
+      await unnepReteg(elem);
+      const r = muvelet(() => jatek.nyugtaz(elem));
+      if (r.hiba && r.hiba !== 'elavult') break;                                   // pl. csak olvasható mentés: nem ismételjük
+    }
+  } finally { unnepMegy = false; }
+}
+/** A küldetés vége / indulás után: siker-felugrók, ünneplés, majd (ha kell) a lezáró képernyő. */
+async function lezarasUtan() {
+  await sikerFelugrok();
+  await unnepek();
+  if (fuggoLezaro) { fuggoLezaro = false; lezaroAll = true; }
+  if (!allas().munka) { kepernyo = 'iranyitopult'; ful = 'munkak'; }
+  rajzol();
 }
 
 // ---------- képernyők ----------
@@ -139,20 +167,24 @@ function kezdoKepernyo() {
     else if (betoltes.forras === 'javitott') panel.append(el('div', { class: 'uzenet tt-figy' }, 'A mentés egy része sérült volt, kijavítottam.'));
     else if (betoltes.forras === 'uj') panel.append(el('div', { class: 'uzenet tt-figy' }, 'A régi mentés sérült volt, új játék indul.'));
     const vanMentes = !jovobeli && ['ep', 'javitott', 'regi'].includes(betoltes.forras);
-    if (vanMentes) gombok.append(el('button', { class: 'tt-gomb tt-gomb-fo', onclick: () => { kepernyo = allas().munka ? 'helyszin' : 'iranyitopult'; rajzol(); } }, 'Folytatás'));
+    if (vanMentes) gombok.append(el('button', { class: 'tt-gomb tt-gomb-fo', onclick: () => { kepernyo = allas().munka ? 'helyszin' : 'iranyitopult'; lezaroAll = jatek.lezaroAllapot(); rajzol(); unnepek(); } }, 'Folytatás'));
     gombok.append(el('button', { class: `tt-gomb ${vanMentes ? 'tt-gomb-masod' : 'tt-gomb-fo'}`, onclick: ujJatek }, 'Új játék'));
     hang.mond(SZ.kezdo);
   }
   app.append(el('div', { class: 'kezdo tt-root' }, panel));
 }
 
-async function ujJatek() {
-  if ((tar.csakOlvas() || vanHaladas(allas())) && !(await kerdes('Új játék?', SZ.ujJatekKerdes, 'Igen, új játék'))) return;
+/** Új játék: törlődő haladásnál előbb a szülői kérdés (SZK-12; a szülői sarokból már megvolt), utána a meglévő megerősítés. */
+async function ujJatek({ szuloKesz = false } = {}) {
+  const van = vanHaladas(allas());
+  if (van && !szuloKesz && !(await szuloKerdes())) return;
+  if ((tar.csakOlvas() || van) && !(await kerdes('Új játék?', SZ.ujJatekKerdes, 'Igen, új játék', 'Mégse', FELIRAT.ujJatekMegmarad))) return;
   jatek.ujJatek(veletlen());
   betoltes.forras = 'ep';
-  kepernyo = 'iranyitopult'; ful = 'munkak';
+  kepernyo = 'iranyitopult'; ful = 'munkak'; lezaroAll = jatek.lezaroAllapot();
   rajzol();
   hang.mond(SZ.ujJatek);
+  unnepek();
 }
 
 function felsoSav() {
@@ -171,12 +203,16 @@ function felsoSav() {
 }
 
 function iranyitopult() {
-  const fulek = [['munkak', 'Munkák'], ['bolt', 'Bolt'], ['ruhatar', 'Ruhatár'], ['garazs', 'Garázs']];
+  const fulek = [['munkak', 'Munkák', 'munkak'], ['jelvenyfal', FELIRAT.fulek.jelvenyfal, 'jelveny'], ['fejlodesem', FELIRAT.fulek.fejlodesem, 'fejlodes'],
+    ['tortenet', FELIRAT.fulek.tortenet, 'tortenet'], ['bolt', 'Bolt', 'bolt'], ['ruhatar', 'Ruhatár', 'ruhatar'], ['garazs', 'Garázs', 'garazs']];
   const tartalom = el('main', { class: 'tartalom' });
-  const sav = el('nav', { class: 'oldalsav', 'aria-label': 'Menü' }, fulek.map(([k, n]) =>
-    el('button', { class: 'tt-fül', 'aria-selected': String(ful === k), onclick: () => { ful = k; rajzol(); } }, ikon(k, 28), n)));
-  app.append(el('div', { class: 'tt-root', style: 'display:flex;flex-direction:column;height:100%' }, felsoSav(), el('div', { class: 'torzs' }, sav, tartalom)));
-  if (ful === 'munkak') munkak(tartalom);
+  const sav = el('nav', { class: 'oldalsav', 'aria-label': 'Menü' }, fulek.map(([k, n, ik]) =>
+    el('button', { class: 'tt-fül', 'aria-selected': String(ful === k), 'data-ful': k, onclick: () => { ful = k; rajzol(); } }, ikon(ik, 26), n)));
+  app.append(el('div', { class: 'tt-root', style: 'display:flex;flex-direction:column;height:100%' }, felsoSav(), celSavElem(allas()), el('div', { class: 'torzs' }, sav, tartalom)));
+  if (ful === 'munkak') { if (lezaroAll && !allas().munka) lezaro(tartalom, { onFul: k => { ful = k; rajzol(); } }); else munkak(tartalom); }
+  else if (ful === 'jelvenyfal') jelvenyfal(tartalom, allas());
+  else if (ful === 'fejlodesem') fejlodesem(tartalom, jatek.adat());
+  else if (ful === 'tortenet') tortenet(tartalom, allas());
   else if (ful === 'bolt') bolt(tartalom);
   else if (ful === 'ruhatar') ruhatar(tartalom);
   else garazs(tartalom);
@@ -233,6 +269,7 @@ function ticketReszlet(id) {
   const elfogad = el('button', { class: 'tt-gomb tt-gomb-fo tt-cim', style: 'font-size:24px', disabled: !n.elfogadhato, 'data-teszt': 'elfogadom',
     onclick: () => {
       const v = muvelet(() => jatek.elfogad(id));
+      if (v.hiba === 'korlat') { r.remove(); return; }
       if (v.hiba || v.frissitve) return;
       r.remove(); kepernyo = 'helyszin'; rajzol();
     } }, n.ujra ? 'Újra elvállalom' : 'Elfogadom');
@@ -305,9 +342,18 @@ function beallitasok() {
     hang.vanMagyarHang() ? null : el('p', { class: 'uzenet tt-figy', style: 'margin:0' }, 'Nincs magyar felolvasóhang. iPaden: Beállítások › Kisegítő lehetőségek › Felolvasott tartalom › Hangok › Magyar – töltsd le például a Tünde hangot.'),
     el('p', { style: 'margin:0;font-size:15px;font-weight:400' }, 'Tipp: iPaden a kezdőképernyőre tett alkalmazásban játssz, Macen Chrome-ban – így biztosan megmarad a mentés.'),
     el('div', { class: 'gombsor' },
+      el('button', { class: 'tt-gomb tt-gomb-masod', 'data-teszt': 'szuloi-sarok', onclick: () => { r.remove(); szuloiSarok(); } }, ikon('szulo'), FELIRAT.szulo.cim),
       el('button', { class: 'tt-gomb tt-gomb-masod', onclick: () => { r.remove(); ujJatek(); } }, 'Új játék'),
       el('button', { class: 'tt-gomb tt-gomb-fo', onclick: () => r.remove() }, 'Kész'))));
   document.body.append(r);
+}
+
+/** Szülői sarok: előbb a szülői kérdés, utána a nézet (közben a játékidő nem számol). */
+async function szuloiSarok() {
+  if (!(await szuloKerdes())) return;
+  await szuloSarok({ jatek, ma: () => nap(most()), onUjJatek: () => ujJatek({ szuloKesz: true }),
+    onValtozas: () => { lezaroAll = jatek.lezaroAllapot(); } });
+  if (kepernyo === 'iranyitopult') rajzol();
 }
 
 // ---------- helyszín ----------
@@ -391,17 +437,16 @@ async function pontErintes(i, frissit) {
   } finally {
     pontFolyamatban = false;
   }
-  if (!allas().munka) {
-    await sikerFelugrok();
-    kepernyo = 'iranyitopult'; ful = 'munkak'; rajzol();
-  } else frissit();
+  if (!allas().munka) await lezarasUtan();
+  else { frissit(); unnepek(); }
 }
 
 async function feladom() {
   if (S.riasztas(allas())) return jelzes(SZ.feladomRiasztas, 'tt-rossz');
   if (!(await kerdes('Feladod?', SZ.feladomKerdes, 'Igen, feladom'))) return;
   muvelet(() => jatek.feladom());
-  kepernyo = 'iranyitopult'; rajzol();
+  kepernyo = 'iranyitopult';
+  await lezarasUtan();
 }
 
 window.addEventListener('storage', e => {
@@ -409,10 +454,15 @@ window.addEventListener('storage', e => {
   else if (e.key === ADAT_KULCS) tar.frissitAdat();
 });
 // Játékidő: 5 mp-es ütem a látható lapon; elrejtéskor még egy beszámolás, láthatóvá váláskor új kezdőpont (terv 4.5).
-setInterval(() => jatek.utem(), JATEKIDO_UTEM_MS);
+/** Az ütem eredménye: napváltáskor újraszámolás és újrarajzolás; perc-korlátnál a lezáró (a függő ünneplés után). */
+function utemUtan({ lezaro: lz, napValtozott }) {
+  if (napValtozott) { lezaroAll = jatek.lezaroAllapot(); if (kepernyo === 'iranyitopult') rajzol(); }
+  else if (lz && !lezaroAll && !unnepMegy && kepernyo === 'iranyitopult') { lezaroAll = true; if (ful === 'munkak') rajzol(); }
+}
+setInterval(() => utemUtan(jatek.utem()), JATEKIDO_UTEM_MS);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') jatek.utem({ elrejtes: true });
-  else if (document.visibilityState === 'visible') jatek.lathatovaValt();
+  else if (document.visibilityState === 'visible') { jatek.lathatovaValt(); utemUtan(jatek.utem()); }
 });
 const teszt = telepitTesztKampo({ allas, tar, makett: () => makett, general, TICKET, hang, adat: tar.adat });
 rajzol();

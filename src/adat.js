@@ -175,7 +175,7 @@ export function rogzit(adat, e) {
     sor[IDO] += szam(k.ido_mp);
     if (k.fokozat !== k.kezdoFokozat) { // fokozatváltás (könnyítés): az indítás, a hibák és a könnyítések a sikeres sorra kerülnek
       const kezdo = s[k.kezdoFokozat];
-      for (const [i, n] of [[INDIT, 1], [HIBAK, szam(k.hibak)], [KONNYITES, szam(k.konnyitesek)]]) { kezdo[i] = Math.max(0, kezdo[i] - n); sor[i] += n; }
+      for (const [i, n] of [[INDIT, 1], [HIBAK, szam(k.hibak)], [KONNYITES, szam(k.konnyitesek)]]) { const at = Math.min(n, kezdo[i]); kezdo[i] -= at; sor[i] += at; } // csak ami ott van
     }
     sor[INDIT] = Math.max(sor[INDIT], sor[TISZTA] + sor[NEHEZ]);
   });
