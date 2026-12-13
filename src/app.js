@@ -243,6 +243,7 @@ function kiemel() {
   if (!e) return;
   e.setAttribute('data-kiemelt', '1');
   e.scrollIntoView({ block: 'center', behavior: 'auto' });
+  kiemelt = null; // csak a tippről érkező első rajzolás görget (review-kod-E11-1 S4)
 }
 
 function ticketKartya(t, opciok = {}) {

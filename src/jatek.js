@@ -59,10 +59,13 @@ export function keszitJatek({ tar, most = () => Date.now(), lathato = () => true
     korlatBeallit: ({ mod, ertek }) => adatMuvelet((a, t) => korlatBeallitA(a, { mod, ertek }, t)),
     /** Mára +1 küldetés vagy +15 perc; egy hívás = egy növelés (ismételhető). */
     felold: ({ db, perc } = {}) => (db || perc ? adatMuvelet((a, t) => feloldA(a, db ? { db: FELOLD_DB } : { perc: FELOLD_PERC }, t)) : false),
-    /** Adatok törlése: az adatkulcs törlése, majd a haladásból a függő „Új csillag” elemek (egy átmenet a tárolón át). */
+    /**
+     * Adatok törlése: az adatkulcs törlése, majd – csak ha az sikerült – a haladásból a függő „Új csillag” elemek. Másik fül
+     * írásával ütközve a tároló előbb frissít; ilyenkor az eldobás a friss álláson még egyszer fut (review-kod-E11-1).
+     */
     torolAdatok() {
       const ok = tar.torolAdatok();
-      tar.alkalmaz(S.csillagEldob);
+      if (ok) for (let i = 0; i < 2 && tar.alkalmaz(S.csillagEldob).frissitve; i++);
       return ok;
     },
     /** Áll-e a lezáró képernyő az irányítópulton (betöltéskor / visszatéréskor); nem ír. */
