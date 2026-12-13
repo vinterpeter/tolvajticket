@@ -77,7 +77,7 @@ const SZ = (n, fin) => [...n6('szint').slice(0, n), ...(fin ? ['finale'] : [])];
 function varhato(id) {
   const v1 = JSON.parse(olvas(id));
   const kozos = { penz: v1.penz, hirnev: v1.hirnev, keszek: v1.keszek, eszkozok: v1.eszkozok, ruhak: v1.ruhak, autok: v1.autok, ruha: v1.ruha, auto: v1.auto, kovMag: v1.kovMag, szamlalok: {} };
-  const munka = v1.munka ? { ...v1.munka, eltolas: 0, indit: null } : null;
+  const munka = v1.munka ? { ...v1.munka, eltolas: 0, indit: null, kihivas: false } : null; // Mód. 1: a migrált munka kihivas: false
   const t = { 'MIG-K1': [[], 1], 'MIG-K2': [T6.slice(0, 2), 3], 'MIG-K3': [T6, 6], 'MIG-K4': [T6.slice(0, 3), 4], 'MIG-K5': [T6.slice(0, 4), 5], 'MIG-K5b': [T6.slice(0, 4), 5] }[id];
   const [jel, szint] = t, fin = id === 'MIG-K3';
   return { v1, v2: { v: 2, ...kozos, munka, jelvenyek: J(...jel, ...(fin ? ['finale'] : [])), latott: SZ(szint, fin), fugg: [{ t: 'atallas', jelvenyek: jel, finale: fin }] } };
@@ -137,9 +137,9 @@ Deno.test('MIG-03: K3 – 7 jelvény (6 teljesitve + finale), latott szint-1…6
 });
 Deno.test('MIG-04/05/06 (migral): a félbehagyott küldetés megmarad, eltolas 0, indit null; a riasztás-állapot érintetlen', () => {
   const k4 = fv('migral')(JSON.parse(olvas('MIG-K4')), { atallva: false });
-  eq(k4.munka, { ticket: 'TT-401', mag: 3141592, kesz: 2, gyanu: 50, pontHibak: 1, konnyites: 0, nyitas: 4, ujragen: 0, proba: 4, eltolas: 0, indit: null });
+  eq(k4.munka, { ticket: 'TT-401', mag: 3141592, kesz: 2, gyanu: 50, pontHibak: 1, konnyites: 0, nyitas: 4, ujragen: 0, proba: 4, eltolas: 0, indit: null, kihivas: false });
   const k5 = fv('migral')(JSON.parse(olvas('MIG-K5')), { atallva: false });
-  eq(k5.munka, { ticket: 'TT-501', mag: 271828, kesz: 4, gyanu: 100, pontHibak: 0, konnyites: 0, nyitas: 5, ujragen: 1, proba: 8, eltolas: 0, indit: null });
+  eq(k5.munka, { ticket: 'TT-501', mag: 271828, kesz: 4, gyanu: 100, pontHibak: 0, konnyites: 0, nyitas: 5, ujragen: 1, proba: 8, eltolas: 0, indit: null, kihivas: false });
   eq(Object.keys(k5.jelvenyek).sort(), T6.slice(0, 4)); // 4 "korabban" jelvény, a 6. fokú még nem
   const k5b = fv('migral')(JSON.parse(olvas('MIG-K5b')), { atallva: false });
   eq([k5b.munka.kesz, k5b.munka.nyitas, k5b.munka.proba], [2, 3, 6]);
@@ -314,7 +314,7 @@ function nagyV2() {
   const szamlalok = Object.fromEntries(TIPUS_IDK.map((t, i) => [t, i === 0 ? 1e9 : 6_600_000 + i]));
   return { ...S.ujAllas(4000000000), v: 2, penz: 1e9, hirnev: 1e9, keszek: TICKETEK.map(t => t.id), eszkozok: ESZKOZOK.map(e => e.id), ruhak: RUHAK.map(r => r.id), autok: AUTOK.map(a => a.id),
     ruha: 'takarito', auto: 'sportkocsi', kovMag: 4000000000,
-    munka: { ticket: 'TT-601', mag: 4294967295, kesz: 5, gyanu: 99, pontHibak: 1e6, konnyites: 1e6, nyitas: 1e6, ujragen: 1e6, proba: 1e6, eltolas: -1, indit: { kezzel: true, fokozat: 3, hibak: 1e6, konnyitesKezd: 1e6, kezdMs: 1_900_000_000_000 } },
+    munka: { ticket: 'TT-601', mag: 4294967295, kesz: 5, gyanu: 99, pontHibak: 1e6, konnyites: 1e6, nyitas: 1e6, ujragen: 1e6, proba: 1e6, eltolas: -1, indit: { kezzel: true, fokozat: 3, hibak: 1e6, konnyitesKezd: 1e6, kezdMs: 1_900_000_000_000 }, kihivas: false },
     jelvenyek, szamlalok, latott: [...JELENET],
     fugg: [{ t: 'szint', n: 6 }, { t: 'jelenet', id: 'finale' }, { t: 'jelvenyek', ids: [...JELVENY] }, { t: 'atallas', jelvenyek: [...T6], finale: true }] };
 }
@@ -350,7 +350,7 @@ Deno.test('VIS-06 (D25): a felső szintű "v":2 a JSON első kulcsa; az első "v
 
 // ---------- SER (haladás-oldal) ----------
 const epV2 = () => ({ ...S.ujAllas(777), v: 2, penz: 9000, hirnev: 60, keszek: ['TT-101', 'TT-102', 'TT-201', 'TT-202'], eszkozok: ['drotvago', 'jelzavaro'], ruhak: ['kapucnis', 'bohoc'], ruha: 'bohoc',
-  munka: { ticket: 'TT-301', mag: 5, kesz: 1, gyanu: 10, pontHibak: 0, konnyites: 0, nyitas: 1, ujragen: 0, proba: 1, eltolas: 1, indit: { kezzel: true, fokozat: 2, hibak: 3, konnyitesKezd: 0, kezdMs: 123456 } },
+  munka: { ticket: 'TT-301', mag: 5, kesz: 1, gyanu: 10, pontHibak: 0, konnyites: 0, nyitas: 1, ujragen: 0, proba: 1, eltolas: 1, indit: { kezzel: true, fokozat: 2, hibak: 3, konnyitesKezd: 0, kezdMs: 123456 }, kihivas: false },
   jelvenyek: { 'kulcsminta-bronz': '2026-12-15', 'teljesitve-1': 'korabban', 'teljesitve-2': '2026-12-14' }, szamlalok: { kulcsminta: 3, robot: 12 },
   latott: ['szint-1', 'szint-2', 'szint-3'], fugg: [{ t: 'szint', n: 3 }] });
 const nyersV2 = f => { const o = klon(epV2()); f(o); return JSON.stringify(o); };
@@ -464,9 +464,9 @@ Deno.test('SER-14: függő ünneplés ismeretlen tartalommal – az ismeretlen r
 
 // SER-10: minden új haladás-mező × minden érvénytelen osztály, egy hiba mentésenként
 const OSZTALY = [['hiányzik', undefined], ['null', null], ['szöveg', 'szöveg'], ['logikai', true], ['tömb', []], ['objektum', {}], ['negatív', -7], ['tört', 0.5], ['nagyon nagy', 1e300], ['ismeretlen id', 'ismeretlen-azonosito']];
-const JO_ERTEK = { jelvenyek: [{}], szamlalok: [{}], latott: [[]], fugg: [[]], 'munka.indit': [null], 'munka.indit.kezzel': [true] }; // ezek az osztályok maguk is érvényesek
+const JO_ERTEK = { jelvenyek: [{}], szamlalok: [{}], latott: [[]], fugg: [[]], 'munka.indit': [null], 'munka.indit.kezzel': [true], 'munka.kihivas': [true] }; // ezek az osztályok maguk is érvényesek
 const UTAK = ['jelvenyek', 'jelvenyek.teljesitve-2', 'szamlalok', 'szamlalok.kulcsminta', 'latott', 'fugg', 'munka.eltolas', 'munka.indit',
-  'munka.indit.kezzel', 'munka.indit.fokozat', 'munka.indit.hibak', 'munka.indit.konnyitesKezd', 'munka.indit.kezdMs'];
+  'munka.indit.kezzel', 'munka.indit.fokozat', 'munka.indit.hibak', 'munka.indit.konnyitesKezd', 'munka.indit.kezdMs', 'munka.kihivas'];
 Deno.test('SER-10: minden új haladás-mező × minden érvénytelen osztály (egy hiba mentésenként): mindig érvényes állapot, a többi mező megmarad', () => {
   let db = 0;
   const alap = epV2();
@@ -492,6 +492,7 @@ Deno.test('SER-10: minden új haladás-mező × minden érvénytelen osztály (e
     if (felso === 'munka') { is(r.allas.munka.ticket, 'TT-301', c); is(r.allas.munka.kesz, 1, c); }
     if (ut.startsWith('munka.indit')) is(r.allas.munka.eltolas, 1, c);
     if (ut === 'munka.eltolas') eq(r.allas.munka.indit, alap.munka.indit, c);
+    if (ut === 'munka.kihivas') is(r.allas.munka.kihivas, ertek === true, c); // Mód. 1: csak a `true` kapcsol be, minden más false
     if (ut.startsWith('jelvenyek.')) { is(r.allas.jelvenyek['teljesitve-1'], 'korabban', c); is(r.allas.jelvenyek['kulcsminta-bronz'], '2026-12-15', c); }
     if (ut.startsWith('szamlalok.')) is(r.allas.szamlalok.robot, 12, c);
   }
