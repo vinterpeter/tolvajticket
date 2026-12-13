@@ -15,6 +15,7 @@ export const SZ = {
   masikAblak: 'Másik ablakban is játszottál – frissítettem.',
   jovobeli: 'Ezt a mentést egy újabb játékverzió készítette. Frissítsd az oldalt.',
   nemMent: 'Figyelem: ezen az eszközön most nem tudom menteni a játékot.',
+  korlat: 'A banda pihen, holnap folytatjuk!',                  // ideiglenes (E6); a lezáró képernyő az E8
   riasztas: 'Riasztás! Gyorsan menekülj!',
   riasztasZart: 'Riasztás van! Most csak menekülni lehet.',
   menekultCim: 'Megmenekültél!',

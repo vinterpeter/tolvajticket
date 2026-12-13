@@ -7,6 +7,10 @@ import { TETEL, KEZDO_RUHA, KEZDO_AUTO } from './data/shop.js';
 import { hashMag } from './lib/rng.js';
 import { ft, szintTol } from './lib/magyar.js';
 import { eszkozAllapot, pontNehezseg, vegsoFokozat } from './nehezseg.js';
+import { ujJelvenyek, unnepSor, nyugtaz as fuggNyugtaz } from './motivacio.js';
+import { kimenet } from './kimenet.js';
+import { fuggSzoveg } from './mentes.js';
+import { nap } from './lib/nap.js';
 
 export const TICKET_IDK = TICKETEK.map(t => t.id);
 const TICKET = Object.fromEntries(TICKETEK.map(t => [t.id, t]));
@@ -15,6 +19,7 @@ const vag = x => Math.min(MAX_ERTEK, x);
 const lep1 = x => Math.min(MAX_SZAMLALO, x + 1);
 const elutasit = (allas, hiba, extra = {}) => ({ allas, esemenyek: [], hiba, ...extra });
 const LISTA = { eszkoz: 'eszkozok', ruha: 'ruhak', auto: 'autok' };
+const MAX_FUGG = 10;
 
 export function ujAllas(mag) {
   return { v: 2, penz: KEZDO_PENZ, hirnev: 0, keszek: [], eszkozok: [], ruhak: [KEZDO_RUHA], autok: [KEZDO_AUTO],
@@ -72,10 +77,29 @@ export function elfogad(a, id) {
   return { allas: { ...a, munka, kovMag: (a.kovMag + 1) >>> 0 }, esemenyek: [{ tipus: 'elfogadva', ticket: id }] };
 }
 
-export function feladom(a) {
+/** Feladom: a futó indítás félbe (nem írunk róla), a küldetés közbeni jelvények megmaradnak. A `most` a hívók egységessége miatt. */
+export function feladom(a, _opc = {}) {
   if (!a.munka) return elutasit(a, 'nincsMunka');
   if (riasztas(a)) return elutasit(a, 'riasztas');
-  return { allas: { ...a, munka: null }, esemenyek: [{ tipus: 'feladva', ticket: a.munka.ticket }] };
+  return { allas: { ...a, munka: null, fugg: unnepSor(a.fugg, {}).slice(-MAX_FUGG) }, esemenyek: [{ tipus: 'feladva', ticket: a.munka.ticket }] };
+}
+
+// ---------- Ünneplési sor ----------
+
+/** Az új jelvények a sor küldetés közbeni `jelvenyek` elemébe (ha az az utolsó, ismétlés nélkül bele, különben új elem a végén). */
+function jelvenybe(fugg, ids) {
+  if (!ids.length) return fugg;
+  const utolso = fugg.at(-1);
+  if (utolso?.t === 'jelvenyek') return [...fugg.slice(0, -1), { t: 'jelvenyek', ids: [...utolso.ids, ...ids.filter(x => !utolso.ids.includes(x))] }];
+  return [...fugg, { t: 'jelvenyek', ids }].slice(-MAX_FUGG);
+}
+
+/** A sor fejének nyugtázása (kanonikus összevetés); a jelenet a `latott` végére kerül. Más elemre (dupla érintés, másik fül): elavult. */
+export function nyugtaz(a, elem) {
+  if (!a.fugg?.length || fuggSzoveg(a.fugg[0]) !== fuggSzoveg(elem)) return elutasit(a, 'elavult');
+  const fej = a.fugg[0];
+  const latott = fej.t === 'jelenet' && !a.latott.includes(fej.id) ? [...a.latott, fej.id] : a.latott;
+  return { allas: { ...a, fugg: fuggNyugtaz(a.fugg), latott }, esemenyek: [] };
 }
 
 // ---------- Pontok ----------
@@ -84,10 +108,10 @@ export function pontNezet(a) {
   if (!a.munka) return [];
   const fok = TICKET[a.munka.ticket].fok, ps = pontok(a), ny = nyitottPont(a), r = riasztas(a);
   return ps.map((p, i) => {
-    const n = pontNehezseg(fok, p, a.eszkozok);
+    const n = pontNehezseg(fok, p, a.eszkozok), nyitott = i === ny;
     const alap = { id: p.id, nev: p.nev, minijatek: p.minijatek, zsakmany: p.zsakmany, menekules: p.menekules,
       gyanuSzorzo: n.gyanuSzorzo, automata: n.automata, kell: null, elobb: null, ok: null,
-      fokozat: vegsoFokozat(n.kiindulo, 0, i === ny ? a.munka.konnyites : 0, false) };
+      fokozat: vegsoFokozat(n.kiindulo, nyitott ? eltolasOf(a.munka) : 0, nyitott ? a.munka.konnyites : 0, n.nagyonNehez) };
     if (i < a.munka.kesz) return { ...alap, allapot: 'kesz' };
     if (r && i !== ny) return { ...alap, allapot: 'zart', ok: 'riasztas' };
     if (i > ny) return { ...alap, allapot: 'zart', ok: 'sorrend', elobb: ps[a.munka.kesz].nev };
@@ -96,12 +120,14 @@ export function pontNezet(a) {
   });
 }
 
+const eltolasOf = m => m.eltolas ?? 0;
+
 function futasAdat(a, i, kezzel) {
   const m = a.munka, p = pontok(a)[i];
   const n = pontNehezseg(TICKET[m.ticket].fok, p, a.eszkozok);
   return {
     pontIndex: i, nyitas: m.nyitas, proba: m.proba, tipus: p.minijatek,
-    fokozat: vegsoFokozat(n.kiindulo, 0, m.konnyites, false),
+    fokozat: vegsoFokozat(n.kiindulo, eltolasOf(m), m.konnyites, n.nagyonNehez),
     mag: hashMag(m.mag, i, m.nyitas, m.ujragen),
     elozoMag: m.nyitas > 1 ? hashMag(m.mag, i, m.nyitas - 1, m.ujragen) : null,
     automata: n.automata && !kezzel,
@@ -109,17 +135,43 @@ function futasAdat(a, i, kezzel) {
   };
 }
 
-/** Minijáték indítása a nyitott ponton: `nyitas++`, a futás adatai a futtatónak. */
-export function pontNyit(a, pontIndex, { kezzel = false } = {}) {
+/**
+ * Minijáték indítása a nyitott ponton: `nyitas++`, a pont típusának eltolása (a modell `e`-je), új indítás (`munka.indit`, `inditva`
+ * esemény; az előző indítás félbe), a futás adatai a futtatónak. Feladvány nélküli pontnál nincs indítás.
+ */
+export function pontNyit(a, pontIndex, { kezzel = false, eltolasok = {}, most = 0 } = {}) {
   if (!a.munka) return elutasit(a, 'nincsMunka');
   const pn = pontNezet(a)[pontIndex];
   if (!pn || pn.allapot !== 'nyitott') return elutasit(a, 'zart', { ok: pn?.ok ?? null });
-  const allas = { ...a, munka: { ...a.munka, nyitas: lep1(a.munka.nyitas) } };
-  return { allas, esemenyek: [], futas: futasAdat(allas, pontIndex, kezzel) };
+  const tipus = pontok(a)[pontIndex].minijatek;
+  const e = tipus && eltolasok && Object.hasOwn(eltolasok, tipus) ? eltolasok[tipus] : 0;
+  const munka = { ...a.munka, nyitas: lep1(a.munka.nyitas), eltolas: e === 1 || e === -1 ? e : 0, indit: null };
+  const futas = futasAdat({ ...a, munka }, pontIndex, kezzel);
+  if (!futas.tipus) return { allas: { ...a, munka }, esemenyek: [], futas };
+  const indit = { kezzel: !futas.automata, fokozat: futas.fokozat, hibak: 0, konnyitesKezd: munka.konnyites, kezdMs: most };
+  return { allas: { ...a, munka: { ...munka, indit } }, esemenyek: [{ tipus: 'inditva', feladvany: tipus, fokozat: futas.fokozat, kezzel: indit.kezzel }], futas };
 }
 
+/**
+ * A sikeres feladvány-futás vége: kézi indításnál a kimenet és a jelvény (kezisiker / lámpás zöld hullám), automatánál az automata
+ * mező; indítás nélkül (régi mentés) semmi. Visszaad: { mezo (a siker-eseménybe), haladas (jelvények, számlálók, fugg), ids }.
+ */
+function futasVege(a, m, p, fokozat, nagyonNehez, most) {
+  const ind = m.indit, feladvany = p.minijatek;
+  if (!ind || !feladvany) return { mezo: {}, haladas: a, ids: [] };
+  if (!ind.kezzel) return { mezo: { automata: { feladvany, fokozat } }, haladas: a, ids: [] };
+  const k = kimenet({ siker: true, hibak: ind.hibak, konnyitettKezdes: ind.konnyitesKezd > 0, konnyitesKozben: m.konnyites > ind.konnyitesKezd,
+    ms: most - ind.kezdMs, fokozat });
+  const mezo = { kimenet: { feladvany, kezdoFokozat: ind.fokozat, fokozat, kimenet: k.kimenet, hibak: ind.hibak,
+    konnyitesek: Math.max(0, m.konnyites - ind.konnyitesKezd), ido_mp: k.ido_mp, modellbe: !nagyonNehez && !p.menekules } };
+  const e = p.menekules ? { t: 'zoldhullam', lampas: true, fokozat } : { t: 'kezisiker', tipus: feladvany, fokozat };
+  const { haladas, ujak } = ujJelvenyek(a, e, nap(most));
+  return { mezo, haladas: { ...haladas, fugg: jelvenybe(haladas.fugg, ujak) }, ids: ujak };
+}
+const jelvenyEsemeny = ids => (ids.length ? [{ tipus: 'jelveny', ids }] : []);
+
 /** Egy ellenőrzött próbálkozás eredménye; csak az aktuális futás aktuális jelzése hat. */
-export function probalkozas(a, { pontIndex, nyitas, proba, siker }) {
+export function probalkozas(a, { pontIndex, nyitas, proba, siker, most = 0 }) {
   if (!a.munka) return elutasit(a, 'nincsMunka', { kovetkezo: { folytat: false } });
   const m0 = a.munka;
   if (pontIndex !== nyitottPont(a) || nyitas !== m0.nyitas || proba !== m0.proba) return elutasit(a, 'elavult', { kovetkezo: { folytat: false } });
@@ -128,24 +180,30 @@ export function probalkozas(a, { pontIndex, nyitas, proba, siker }) {
   if (n.zart) return elutasit(a, 'zart', { kovetkezo: { folytat: false } });
   const m = { ...m0, proba: lep1(m0.proba) };
   const tovabb = allas => { const f = futasAdat(allas, pontIndex, false); return { folytat: true, fokozat: f.fokozat, mag: f.mag, proba: allas.munka.proba }; };
+  const ind = m0.indit ?? null;
+  // a hiba esemény indítás-mezői (a kezdő fokozat); indítás nélkül (régi mentés félbehagyott futása) üresek, adatírás nem lesz belőlük
+  const hibaMezok = konnyit => ({ feladvany: ind ? p.minijatek : null, fokozat: ind ? ind.fokozat : null, kezzel: !!ind?.kezzel, konnyit });
+  const hibaval = mm => (ind ? { ...mm, indit: { ...ind, hibak: lep1(ind.hibak) } } : mm);
+  const fokozatMost = vegsoFokozat(n.kiindulo, eltolasOf(m0), m0.konnyites, n.nagyonNehez);
 
   if (p.menekules) {
-    if (siker) return befejez(a);
-    const allas = { ...a, munka: { ...m, konnyites: lep1(m.konnyites), ujragen: lep1(m.ujragen) } };
-    return { allas, esemenyek: [{ tipus: 'hiba', pont: p.id }], kovetkezo: tovabb(allas) };
+    if (siker) { const v = futasVege(a, m0, p, fokozatMost, n.nagyonNehez, most); return befejez(v.haladas, { most, mezo: v.mezo, ids: v.ids }); }
+    const allas = { ...a, munka: hibaval({ ...m, konnyites: lep1(m.konnyites), ujragen: lep1(m.ujragen) }) };
+    return { allas, esemenyek: [{ tipus: 'hiba', pont: p.id, ...hibaMezok(true) }], kovetkezo: tovabb(allas) };
   }
   if (siker) {
-    const allas = { ...a, munka: { ...m, kesz: m.kesz + 1, pontHibak: 0, konnyites: 0 } };
-    return { allas, esemenyek: [{ tipus: 'pontKesz', pont: p.id }], kovetkezo: { folytat: false, proba: m.proba } };
+    const v = futasVege(a, m0, p, fokozatMost, n.nagyonNehez, most);
+    const allas = { ...v.haladas, munka: { ...m, kesz: m.kesz + 1, pontHibak: 0, konnyites: 0, indit: null } };
+    return { allas, esemenyek: [...jelvenyEsemeny(v.ids), { tipus: 'pontKesz', pont: p.id, ...v.mezo }], kovetkezo: { folytat: false, proba: m.proba } };
   }
   const ruhaGyanu = TETEL[a.ruha].gyanu;
   const gyanu = Math.min(GYANU_MAX, m.gyanu + ruhaGyanu * n.gyanuSzorzo);
   const pontHibak = lep1(m.pontHibak);
   const konnyit = pontHibak % KONNYITES_HIBANKENT === 0;
-  let uj = { ...m, gyanu, pontHibak, konnyites: konnyit ? lep1(m.konnyites) : m.konnyites, ujragen: konnyit ? lep1(m.ujragen) : m.ujragen };
-  const esemenyek = [{ tipus: 'hiba', pont: p.id, gyanu }];
+  let uj = hibaval({ ...m, gyanu, pontHibak, konnyites: konnyit ? lep1(m.konnyites) : m.konnyites, ujragen: konnyit ? lep1(m.ujragen) : m.ujragen });
+  const esemenyek = [{ tipus: 'hiba', pont: p.id, gyanu, ...hibaMezok(konnyit && gyanu < GYANU_MAX) }];
   if (gyanu >= GYANU_MAX) {
-    uj = { ...uj, pontHibak: 0, konnyites: 0 };
+    uj = { ...uj, pontHibak: 0, konnyites: 0, indit: null }; // riasztás: a futás félbe
     esemenyek.push({ tipus: 'riasztas' });
     return { allas: { ...a, munka: uj }, esemenyek, kovetkezo: { folytat: false, proba: uj.proba } };
   }
@@ -153,21 +211,29 @@ export function probalkozas(a, { pontIndex, nyitas, proba, siker }) {
   return { allas, esemenyek, kovetkezo: tovabb(allas) };
 }
 
-/** A menekülés sikere: jutalom (vagy semmi), Kész, a munka vége – egyetlen átmenetben. */
-function befejez(a) {
+/**
+ * A menekülés sikere: jutalom (vagy semmi), Kész, jelvények, ünneplési sor, a munka vége – egyetlen átmenetben. `mezo`: a zöld hullám
+ * kimenete / automata mezője a lezáró eseményen; `ids`: a küldetés közben (zöld hullám) most szerzett jelvények.
+ */
+function befejez(a, { most = 0, mezo = {}, ids = [] } = {}) {
   const m = a.munka, t = TICKET[m.ticket], fok = t.fok;
   const r = riasztas(a), zsakmany = m.kesz > zsakmanyIndex(fok);
   if (r && !zsakmany) {
-    return { allas: { ...a, munka: null }, esemenyek: [{ tipus: 'menekult', ticket: t.id, jutalom: null }], kovetkezo: { folytat: false } };
+    const allas = { ...a, munka: null, fugg: unnepSor(a.fugg, {}).slice(-MAX_FUGG) };
+    return { allas, esemenyek: [...jelvenyEsemeny(ids), { tipus: 'menekult', ticket: t.id, jutalom: null, ...mezo }], kovetkezo: { folytat: false } };
   }
   const j = jutalom(fok, a.keszek.includes(t.id), r);
   const elotte = szint(a.hirnev);
-  const allas = { ...a, munka: null, penz: vag(a.penz + j.penz), hirnev: vag(a.hirnev + j.hirnev),
+  const penzes = { ...a, munka: null, penz: vag(a.penz + j.penz), hirnev: vag(a.hirnev + j.hirnev),
     keszek: a.keszek.includes(t.id) ? a.keszek : [...a.keszek, t.id] };
-  const esemenyek = [{ tipus: 'siker', ticket: t.id, jutalom: j, riasztasUtan: r }];
-  const utana = szint(allas.hirnev);
-  if (utana > elotte) esemenyek.push({ tipus: 'szintlepes', szint: utana });
-  return { allas, esemenyek, kovetkezo: { folytat: false } };
+  const { haladas, ujak } = ujJelvenyek(penzes, { t: 'kuldetesSiker', fok, riasztas: r }, nap(most));
+  const utana = szint(haladas.hirnev), lep = utana > elotte;
+  const jid = lep ? `szint-${utana}` : fok === 6 ? 'finale' : null;
+  const jelenet = jid && !haladas.latott.includes(jid) && !haladas.fugg.some(x => x.t === 'jelenet' && x.id === jid) ? jid : undefined;
+  const fugg = unnepSor(jelvenybe(haladas.fugg, ujak), { szint: lep ? utana : undefined, jelenet }).slice(-MAX_FUGG);
+  const esemenyek = [...jelvenyEsemeny([...ids, ...ujak]), { tipus: 'siker', ticket: t.id, fok, jutalom: j, riasztasUtan: r, ...mezo }];
+  if (lep) esemenyek.push({ tipus: 'szintlepes', szint: utana });
+  return { allas: { ...haladas, fugg }, esemenyek, kovetkezo: { folytat: false } };
 }
 
 // ---------- Bolt, ruhatár, garázs ----------

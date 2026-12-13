@@ -31,10 +31,14 @@ const egeszKozott = (x, a, b) => Number.isSafeInteger(x) && x >= a && x <= b;
 const uint32 = x => egeszKozott(x, 0, 0xffffffff);
 
 const rendez = (o, kulcsok) => { const ki = {}; for (const k of kulcsok) if (Object.hasOwn(o, k)) ki[k] = o[k]; return ki; };
+const FUGG_KULCSOK = { atallas: ['t', 'jelvenyek', 'finale'], szint: ['t', 'n'], jelenet: ['t', 'id'], jelvenyek: ['t', 'ids'] };
+/** Egy `fugg` elem kanonikus szövege (rögzített kulcssorrend; a `szerializal` és a `nyugtaz` összevetése is ezt használja). */
+export const fuggSzoveg = e => JSON.stringify(simaObjektum(e) && Object.hasOwn(FUGG_KULCSOK, e.t) ? rendez(e, FUGG_KULCSOK[e.t]) : e);
 /** Rögzített kulcssorrend (az `ujAllas` sorrendje, `"v":2` elöl, D25): az ép út oda-vissza bájtra azonos. */
 export function szerializal(a) {
   const sorban = { v: VERZIO, ...rendez(a, FELSO.slice(1)) };
   if (a.munka) { sorban.munka = rendez(a.munka, MUNKA); if (a.munka.indit) sorban.munka.indit = rendez(a.munka.indit, INDIT); }
+  if (Array.isArray(a.fugg)) sorban.fugg = a.fugg.map(e => JSON.parse(fuggSzoveg(e)));
   return JSON.stringify(sorban);
 }
 

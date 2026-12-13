@@ -10,16 +10,17 @@ export function eszkozAllapot(pont, eszkozok) {
 
 /**
  * Egy pont nehézsége az adott fokon, az eszközök szerint (könnyítés nélkül).
- * Egyszerű (nem buktatható) menekülésnél nincs feladvány: `kiindulo` null.
+ * Egyszerű (nem buktatható) menekülésnél nincs feladvány: `kiindulo` null. `nagyonNehez`: alap eszköz nélküli nagyon nehéz pont.
  */
 export function pontNehezseg(fok, pont, eszkozok) {
-  if (!pont.minijatek) return { zart: false, kell: null, kiindulo: null, gyanuSzorzo: 1, automata: false };
+  if (!pont.minijatek) return { zart: false, kell: null, kiindulo: null, gyanuSzorzo: 1, automata: false, nagyonNehez: false };
   const { alap, profi } = eszkozAllapot(pont, eszkozok);
-  if (pont.eszkozFajta === 'kotelezo' && !alap) return { zart: true, kell: pont.alap, kiindulo: null, gyanuSzorzo: 1, automata: false };
+  if (pont.eszkozFajta === 'kotelezo' && !alap) return { zart: true, kell: pont.alap, kiindulo: null, gyanuSzorzo: 1, automata: false, nagyonNehez: false };
+  const nagyonNehez = !alap && pont.eszkozFajta === 'nagyonNehez';
   let kiindulo = FOKOK[fok].alapFokozat, gyanuSzorzo = 1;
-  if (!alap && pont.eszkozFajta === 'nagyonNehez') { kiindulo = FOKOZATOK - 1; gyanuSzorzo = 2; }
+  if (nagyonNehez) { kiindulo = FOKOZATOK - 1; gyanuSzorzo = 2; }
   else if (!alap && pont.eszkozFajta === 'nelkul') kiindulo += 1;
-  return { zart: false, kell: null, kiindulo: Math.min(FOKOZATOK - 1, kiindulo), gyanuSzorzo, automata: profi };
+  return { zart: false, kell: null, kiindulo: Math.min(FOKOZATOK - 1, kiindulo), gyanuSzorzo, automata: profi, nagyonNehez };
 }
 
 /** Végső fokozat: előbb a 0…3 sávra vágott kiinduló + eltolás (nagyon nehéz pontnál az eltolás nem hat), utána a könnyítés; 0 alá nem megy. */

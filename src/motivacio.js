@@ -1,9 +1,10 @@
 // Motivációs mag: jelvények, Fejlődésem-csillag, cél-sáv, ünneplési sor. Tiszta: nincs idő, véletlen, globális állapot; a bemenet nem módosul.
 import { FELADVANY_TIPUSOK, JELVENY_IDK } from './data/jelvenyek.js';
-import { JELVENY_KUSZOB, ARANY_MIN_FOKOZAT, ESZKOZ_AR, FOKOK, SZINTKUSZOB, MAX_SZINT } from './data/szamok.js';
+import { JELVENY_KUSZOB, ARANY_MIN_FOKOZAT, ESZKOZ_AR, SZINTKUSZOB, MAX_SZINT } from './data/szamok.js';
 import { HELYSZINEK } from './data/helyszinek.js';
 import { TICKETEK } from './data/tickets.js';
-import { szint } from './state.js';
+import { szint, jutalom } from './state.js';
+import { eszkozAllapot } from './nehezseg.js';
 
 const egesz = (n, a, b) => Number.isInteger(n) && n >= a && n <= b;
 const van = (o, k) => Object.hasOwn(o ?? {}, k);
@@ -13,7 +14,8 @@ export function ujJelvenyek(h, e, ma) {
   const ujak = [], jelvenyek = { ...h.jelvenyek }, szamlalok = { ...h.szamlalok };
   const ad = id => { if (!van(jelvenyek, id) && JELVENY_IDK.includes(id)) { jelvenyek[id] = ma; ujak.push(id); } };
   const t = e?.t;
-  if ((t === 'kezisiker' || (t === 'zoldhullam' && e.lampas === true)) && egesz(e.fokozat, 0, 3)) {
+  // a zöld hullám csak a saját (lámpás) eseményével számít, kezisiker-ként nem
+  if (((t === 'kezisiker' && e.tipus !== 'zoldhullam') || (t === 'zoldhullam' && e.lampas === true)) && egesz(e.fokozat, 0, 3)) {
     const tipus = t === 'zoldhullam' ? 'zoldhullam' : e.tipus;
     if (FELADVANY_TIPUSOK.includes(tipus)) {
       const db = (van(szamlalok, tipus) ? szamlalok[tipus] : 0) + 1;
@@ -24,7 +26,7 @@ export function ujJelvenyek(h, e, ma) {
     }
   } else if (t === 'kuldetesSiker' && egesz(e.fok, 1, 6)) {
     ad(`teljesitve-${e.fok}`);
-    if (!e.riasztas) ad(`eszrevetlen-${e.fok}`);
+    if (e.riasztas === false) ad(`eszrevetlen-${e.fok}`); // csak a kifejezett „nem volt riasztás”
     if (e.fok === 6) ad('finale');
   }
   return { haladas: { ...h, jelvenyek, szamlalok }, ujak };
@@ -47,7 +49,7 @@ const sav = (a, b) => Math.max(0, Math.min(100, Math.floor(a * 100 / b)));
 /** A cél-sáv: az első igaz szabály (spec Játékszámok „Cél-sáv”); a sáv egész, lefelé kerekítve (D14). */
 export function celSav(h) {
   const sz = szint(h.hirnev), eszk = h.eszkozok ?? [];
-  const kot = HELYSZINEK[sz].pontok.find(p => p.minijatek && p.eszkozFajta === 'kotelezo' && !eszk.includes(p.alap) && !eszk.includes(p.profi));
+  const kot = HELYSZINEK[sz].pontok.find(p => p.minijatek && p.eszkozFajta === 'kotelezo' && !eszkozAllapot(p, eszk).alap);
   if (kot) {
     const ar = ESZKOZ_AR[kot.alap], hiany = Math.max(0, ar - h.penz);
     return { szabaly: 1, param: { eszkoz: kot.alap, ar, hiany }, sav: sav(h.penz, ar),
@@ -56,7 +58,7 @@ export function celSav(h) {
   if (sz < MAX_SZINT) {
     const alap = SZINTKUSZOB[sz - 1], kov = SZINTKUSZOB[sz], hiany = kov - h.hirnev;
     const friss = TICKETEK.some(t => t.fok === sz && !h.keszek.includes(t.id));
-    const per = friss ? FOKOK[sz].hirnev : Math.ceil(FOKOK[sz].hirnev / 2);
+    const per = jutalom(sz, !friss, false).hirnev;
     return { szabaly: 2, param: { n: Math.ceil(hiany / per), helyszin: sz + 1 }, sav: sav(h.hirnev - alap, kov - alap), kiirtKulcs: 'cel-2', kimondottKulcs: 'cel-2' };
   }
   const megvan = JELVENY_IDK.filter(id => van(h.jelvenyek, id)).length;

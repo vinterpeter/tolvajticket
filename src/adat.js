@@ -2,6 +2,7 @@
 // A betöltés kimenete mindig érvényes adat; friss objektumokba, csak ismert kulcsok (prototípus-szennyezés ellen).
 import { nap, napEltol, ervenyesNap } from './lib/nap.js';
 import { FELADVANY_TIPUSOK } from './data/jelvenyek.js';
+import { ertekel, ujModell } from './modell.js';
 
 export const ADAT_VERZIO = 1;
 const MAX_MERET = 256 * 1024, MAX = 1e9, MAX_FELOLD = 1e6, SZIV_TURES = 6000, NAPI_ABLAK = 30;
@@ -136,3 +137,52 @@ export function vagNapi(adat, ma) {
 export function torolAdatok(adat, ma) {
   return { ...adat, stat: {}, modell: {}, napi: Object.hasOwn(adat.napi, ma) ? { [ma]: [...adat.napi[ma]] } : {} };
 }
+
+// ---------- Műveletek (terv 4.1, 4.3; interfeszek E6) ----------
+
+const [INDIT, TISZTA, NEHEZ, AUTO, HIBAK, IDO, KONNYITES] = [0, 1, 2, 3, 4, 5, 6];
+const fokozatOk = f => egesz(f, 0, 3);
+const vagE = x => Math.max(0, Math.min(MAX, x));
+
+/** A típus sorainak friss másolata (hiányzó típus: 4 × 7 nulla); `fn(sorok)` módosítja a másolatot. */
+function statba(adat, tipus, fn) {
+  const sorok = Object.hasOwn(adat.stat, tipus) ? adat.stat[tipus].map(r => [...r]) : nullasSor();
+  fn(sorok);
+  for (const r of sorok) for (let i = 0; i < r.length; i++) r[i] = vagE(r[i]);
+  return { ...adat, stat: { ...adat.stat, [tipus]: sorok } };
+}
+
+/** Egy állapot-esemény rögzítése a statisztikában / modellben; tiszta (a bemenet nem módosul); a nem rögzítendő esemény → változatlan. */
+export function rogzit(adat, e) {
+  const t = e?.tipus;
+  if (t === 'inditva') {
+    if (e.kezzel !== true || !TIPUS.has(e.feladvany) || !fokozatOk(e.fokozat)) return adat;
+    return statba(adat, e.feladvany, s => { s[e.fokozat][INDIT] += 1; });
+  }
+  if (t === 'hiba') {
+    if (e.kezzel !== true || !TIPUS.has(e.feladvany) || !fokozatOk(e.fokozat)) return adat;
+    return statba(adat, e.feladvany, s => { s[e.fokozat][HIBAK] += 1; if (e.konnyit === true) s[e.fokozat][KONNYITES] += 1; });
+  }
+  if (t !== 'pontKesz' && t !== 'siker' && t !== 'menekult') return adat;
+  const a = e.automata;
+  if (a && TIPUS.has(a.feladvany) && fokozatOk(a.fokozat)) return statba(adat, a.feladvany, s => { s[a.fokozat][AUTO] += 1; });
+  const k = e.kimenet;
+  if (!k || !TIPUS.has(k.feladvany) || !fokozatOk(k.fokozat) || !fokozatOk(k.kezdoFokozat) || (k.kimenet !== 'tiszta' && k.kimenet !== 'nehez')) return adat;
+  const szam = x => (Number.isSafeInteger(x) && x > 0 ? x : 0);
+  const uj = statba(adat, k.feladvany, s => {
+    const sor = s[k.fokozat];
+    sor[k.kimenet === 'tiszta' ? TISZTA : NEHEZ] += 1;
+    sor[IDO] += szam(k.ido_mp);
+    if (k.fokozat !== k.kezdoFokozat) { // fokozatváltás (könnyítés): az indítás, a hibák és a könnyítések a sikeres sorra kerülnek
+      const kezdo = s[k.kezdoFokozat];
+      for (const [i, n] of [[INDIT, 1], [HIBAK, szam(k.hibak)], [KONNYITES, szam(k.konnyitesek)]]) { kezdo[i] = Math.max(0, kezdo[i] - n); sor[i] += n; }
+    }
+    sor[INDIT] = Math.max(sor[INDIT], sor[TISZTA] + sor[NEHEZ]);
+  });
+  if (k.modellbe !== true) return uj;
+  const elozo = Object.hasOwn(adat.modell, k.feladvany) ? adat.modell[k.feladvany] : ujModell();
+  return { ...uj, modell: { ...adat.modell, [k.feladvany]: ertekel(elozo, k.kimenet === 'tiszta' ? 'T' : 'N') } };
+}
+
+/** Félbehagyott indítások egy sorból (kijelzéshez; D44). */
+export const felbe = sor => Math.max(0, sor[INDIT] - sor[TISZTA] - sor[NEHEZ]);

@@ -5,7 +5,7 @@ import { betoltBeallitas, vanHaladas, BEALLITAS_KULCS } from './mentes.js';
 import { TICKETEK } from './data/tickets.js';
 import { HELYSZINEK } from './data/helyszinek.js';
 import { ESZKOZOK, RUHAK, AUTOK, TETEL } from './data/shop.js';
-import { SZINTKUSZOB, MAX_SZINT } from './data/szamok.js';
+import { SZINTKUSZOB, MAX_SZINT, JATEKIDO_UTEM_MS } from './data/szamok.js';
 import { general } from './sites/gen.js';
 import { keszitMakett, keszitTolvajElonezet } from './sites/render.js';
 import { nyitMinijatek } from './minigames/keret.js';
@@ -13,13 +13,15 @@ import { hang } from './audio.js';
 import { ft } from './lib/magyar.js';
 import { el, ures } from './ui/dom.js';
 import { ikon } from './ui/ikonok.js';
-import { telepitTesztKampo } from './teszt-kampo.js';
+import { telepitTesztKampo, most, lathato } from './teszt-kampo.js';
+import { keszitJatek } from './jatek.js';
 import { SZ } from './szovegek.js';
 
 const app = document.getElementById('app');
 const veletlen = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0]; } catch { return (Date.now() * 2654435761) >>> 0; } };
-const tar = keszitTarolo(() => window.localStorage, { ujMag: veletlen() });
+const tar = keszitTarolo(() => window.localStorage, { ujMag: veletlen(), most });
 const betoltes = tar.betolt();
+const jatek = keszitJatek({ tar, most, lathato }); // minden átmenet ezen át: haladás-írás, utána az adatkulcs (statisztika, korlát)
 let beallitas = (() => { try { return betoltBeallitas(window.localStorage.getItem(BEALLITAS_KULCS)); } catch { return { zene: true, felolvasas: true }; } })();
 hang.zene(beallitas.zene); hang.felolvasas(beallitas.felolvasas);
 try { navigator.storage?.persist?.(); } catch { /* nem támogatott */ }
@@ -66,9 +68,9 @@ function kerdes(cim, szoveg, igen, nem = 'Mégse') {
   });
 }
 
-/** Átmenet a tárolón át; az eseményekre felirat, hang, makett-hatás. */
-function muvelet(atmenet) {
-  const r = tar.alkalmaz(atmenet);
+/** Átmenet a jatek.js-en át (`vegrehajt` egy jatek-metódust hív); az eseményekre felirat, hang, makett-hatás. */
+function muvelet(vegrehajt) {
+  const r = vegrehajt();
   if (r.frissitve) {
     betoltes.forras = r.forras;
     minijatekFut?.abort();
@@ -79,6 +81,7 @@ function muvelet(atmenet) {
     return r;
   }
   if (r.hiba === 'csakOlvas') { jelzes(SZ.jovobeli); return r; }
+  if (r.hiba === 'korlat') { jelzes(SZ.korlat, 'tt-figy'); return r; } // a lezáró képernyő az E8
   if (tar.mentesiHiba() && !muvelet.jelezve) { muvelet.jelezve = true; jelzes(SZ.nemMent, 'tt-figy', false); }
   for (const e of r.esemenyek ?? []) esemeny(e);
   return r;
@@ -145,7 +148,7 @@ function kezdoKepernyo() {
 
 async function ujJatek() {
   if ((tar.csakOlvas() || vanHaladas(allas())) && !(await kerdes('Új játék?', SZ.ujJatekKerdes, 'Igen, új játék'))) return;
-  tar.ujJatek(veletlen());
+  jatek.ujJatek(veletlen());
   betoltes.forras = 'ep';
   kepernyo = 'iranyitopult'; ful = 'munkak';
   rajzol();
@@ -229,7 +232,7 @@ function ticketReszlet(id) {
   const okSzoveg = n.ok === 'lakat' ? `Ez a munka ${n.szintTol.replace('Szint ', '')} szinttől érhető el.` : n.ok === 'folyamatban' ? 'Egyszerre csak egy munkád lehet. Előbb fejezd be vagy add fel a mostanit.' : null;
   const elfogad = el('button', { class: 'tt-gomb tt-gomb-fo tt-cim', style: 'font-size:24px', disabled: !n.elfogadhato, 'data-teszt': 'elfogadom',
     onclick: () => {
-      const v = muvelet(a => S.elfogad(a, id));
+      const v = muvelet(() => jatek.elfogad(id));
       if (v.hiba || v.frissitve) return;
       r.remove(); kepernyo = 'helyszin'; rajzol();
     } }, n.ujra ? 'Újra elvállalom' : 'Elfogadom');
@@ -251,7 +254,7 @@ function ticketReszlet(id) {
 function boltTetel(t) {
   const b = S.boltNezet(allas(), t.id);
   const allapot = b.megvan ? el('span', { class: 'tt-chip tt-ok' }, ikon('kesz', 16), 'Megvan')
-    : b.megveheto ? el('button', { class: 'tt-gomb tt-gomb-fo', 'data-vasarol': t.id, onclick: () => { const r = muvelet(a => S.vasarol(a, t.id)); if (!r.hiba) rajzol(); } }, `Megveszem – ${ft(t.ar)}`)
+    : b.megveheto ? el('button', { class: 'tt-gomb tt-gomb-fo', 'data-vasarol': t.id, onclick: () => { const r = muvelet(() => jatek.lep(a => S.vasarol(a, t.id))); if (!r.hiba) rajzol(); } }, `Megveszem – ${ft(t.ar)}`)
       : el('div', {}, el('button', { class: 'tt-gomb', disabled: true, style: 'width:100%' }, ft(t.ar)), el('div', { class: 'kell', style: 'margin-top:6px' }, `Még ${ft(b.hiany)} hiányzik`));
   return el('div', { class: 'tt-kartya tetel', 'data-tetel': t.id },
     el('div', { class: 'sorok' }, el('span', { class: 'nev' }, t.nev), t.szint ? el('span', { class: `tt-chip ${t.szint === 'profi' ? 'tt-chip-id' : 'tt-zart'}` }, t.szint === 'profi' ? 'Profi: automatikus' : 'Alap: kézi') : null),
@@ -271,7 +274,7 @@ function ruhatar(gyoker) {
     return el('div', { class: 'tt-kartya tetel', 'data-ruha': r.id }, el('div', { class: 'nev' }, r.nev),
       el('div', { class: 'haszon' }, `${r.haszon} Hibánként +${r.gyanu} gyanú.`),
       rajta ? el('span', { class: 'tt-chip tt-ok' }, ikon('kesz', 16), 'Rajtad van')
-        : van ? el('button', { class: 'tt-gomb tt-gomb-fo', onclick: () => { muvelet(x => S.felvesz(x, r.id)); rajzol(); } }, 'Felveszem')
+        : van ? el('button', { class: 'tt-gomb tt-gomb-fo', onclick: () => { muvelet(() => jatek.lep(x => S.felvesz(x, r.id))); rajzol(); } }, 'Felveszem')
           : el('span', { class: 'tt-chip tt-zart' }, ikon('zart', 16), `A boltban: ${ft(r.ar)}`));
   }))));
   elonezet = keszitTolvajElonezet(elo); elonezet.ruha(a.ruha);
@@ -285,7 +288,7 @@ function garazs(gyoker) {
       el('div', { class: 'sorok' }, 'Gyorsaság:', el('span', { class: 'csillagok', style: 'margin-left:0' }, '★'.repeat(x.csillag) + '☆'.repeat(3 - x.csillag))),
       el('div', { class: 'haszon' }, x.haszon),
       valasztva ? el('span', { class: 'tt-chip tt-ok' }, ikon('kesz', 16), 'Ezzel menekülsz')
-        : van ? el('button', { class: 'tt-gomb tt-gomb-fo', onclick: () => { muvelet(y => S.valaszt(y, x.id)); rajzol(); } }, 'Kiválasztom')
+        : van ? el('button', { class: 'tt-gomb tt-gomb-fo', onclick: () => { muvelet(() => jatek.lep(y => S.valaszt(y, x.id))); rajzol(); } }, 'Kiválasztom')
           : el('span', { class: 'tt-chip tt-zart' }, ikon('zart', 16), `A boltban: ${ft(x.ar)}`));
   })));
 }
@@ -356,12 +359,12 @@ async function pontErintes(i, frissit) {
   }
   pontFolyamatban = true;
   try {
-    const ny = muvelet(a => S.pontNyit(a, i));
+    const ny = muvelet(() => jatek.pontNyit(i));
     if (ny.hiba || ny.frissitve) return;
     if (!ny.futas.tipus) {
       jelzes(SZ.menekules(p.nev), 'tt-ok');
       await makett.menekules({ riasztas: S.riasztas(allas()) });
-      muvelet(a => S.probalkozas(a, { pontIndex: ny.futas.pontIndex, nyitas: ny.futas.nyitas, proba: ny.futas.proba, siker: true }));
+      muvelet(() => jatek.probalkozas({ pontIndex: ny.futas.pontIndex, nyitas: ny.futas.nyitas, proba: ny.futas.proba, siker: true }));
     } else {
       let futas = ny.futas;
       makett.szunet(true);
@@ -373,12 +376,12 @@ async function pontErintes(i, frissit) {
         gyoker: reteg, futas, pont: p, hang, signal: minijatekFut.signal,
         gyanu: () => allas().munka?.gyanu ?? 0,
         onProbalkozas: async ({ siker, proba }) => {
-          const r = muvelet(a => S.probalkozas(a, { pontIndex: futas.pontIndex, nyitas: futas.nyitas, proba, siker }));
+          const r = muvelet(() => jatek.probalkozas({ pontIndex: futas.pontIndex, nyitas: futas.nyitas, proba, siker }));
           frissit();
           if (r.frissitve || r.hiba) return { folytat: false };
           return r.kovetkezo;
         },
-        kezzelFutas: async () => { const k = muvelet(a => S.pontNyit(a, i, { kezzel: true })); if (!k.hiba && !k.frissitve) futas = k.futas; return futas; },
+        kezzelFutas: async () => { const k = muvelet(() => jatek.pontNyit(i, { kezzel: true })); if (!k.hiba && !k.frissitve) futas = k.futas; return futas; },
       });
       teszt.nyitott = null;
       reteg.remove(); minijatekFut = null;
@@ -397,13 +400,19 @@ async function pontErintes(i, frissit) {
 async function feladom() {
   if (S.riasztas(allas())) return jelzes(SZ.feladomRiasztas, 'tt-rossz');
   if (!(await kerdes('Feladod?', SZ.feladomKerdes, 'Igen, feladom'))) return;
-  muvelet(a => S.feladom(a));
+  muvelet(() => jatek.feladom());
   kepernyo = 'iranyitopult'; rajzol();
 }
 
 window.addEventListener('storage', e => {
   if (e.key === KULCS) { const r = tar.alkalmaz(a => ({ allas: a })); if (r.frissitve) { betoltes.forras = r.forras; rajzol(); } }
   else if (e.key === ADAT_KULCS) tar.frissitAdat();
+});
+// Játékidő: 5 mp-es ütem a látható lapon; elrejtéskor még egy beszámolás, láthatóvá váláskor új kezdőpont (terv 4.5).
+setInterval(() => jatek.utem(), JATEKIDO_UTEM_MS);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') jatek.utem({ elrejtes: true });
+  else if (document.visibilityState === 'visible') jatek.lathatovaValt();
 });
 const teszt = telepitTesztKampo({ allas, tar, makett: () => makett, general, TICKET, hang, adat: tar.adat });
 rajzol();
