@@ -4,7 +4,7 @@ import { ok, deepStrictEqual as eq } from 'node:assert/strict';
 import { walk } from './_fajlok.js';
 
 const SRC = new URL('../../src/', import.meta.url).pathname;
-const TISZTA = /^(lib|data|puzzles|sites\/(gen|sablonok|lathatosag|kamera))\b|^(state|mentes|nehezseg|kimenet|modell)\.js$/;
+const TISZTA = /^(lib|data|puzzles|sites\/(gen|sablonok|lathatosag|kamera))\b|^(state|mentes|nehezseg|kimenet|modell|idokorlat)\.js$/;
 const TILTOTT = /\b(window|document|localStorage|sessionStorage|navigator|indexedDB|fetch|XMLHttpRequest|performance|Math\.random|Date\.now|new Date|setTimeout|setInterval|requestAnimationFrame)\b/;
 
 const relativ = p => p.slice(SRC.length);
