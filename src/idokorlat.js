@@ -53,13 +53,17 @@ export function lathatovaValt(most) { return most; }
 
 export function jatekidoUtem(a, { most, sajatUtolso, szuloNezet }) {
   if (szuloNezet) return { adat: a, sajatUtolso: most };                       // D6
-  const vissza = t => (t > most + JATEKIDO_LEPES_MAX_MS ? most : t);            // D34: visszaugrott óra
+  // D34: a visszaugrott (több mint 6 mp-cel a jövőben álló) vagy nem véges időpont `most`-nak számít (0 növekmény).
+  const vissza = t => (Number.isFinite(t) && t <= most + JATEKIDO_LEPES_MAX_MS ? t : most);
   const sziv = vissza(a.sziv), sajat = vissza(sajatUtolso);
+  const javitott = sziv !== a.sziv;                                              // a tárolt `sziv` hibás: vissza kell írni
   const kezdet = Math.min(most, Math.max(sziv, sajat));
-  const mp = Math.round(Math.min(most - kezdet, JATEKIDO_LEPES_MAX_MS) / 1000);
-  if (mp <= 0) return { adat: a, sajatUtolso: kezdet >= most ? most : sajat };
+  const delta = most - kezdet;
+  const mp = Math.floor(Math.min(delta, JATEKIDO_LEPES_MAX_MS) / 1000);          // egész mp; a maradék a `sziv` mögött megmarad
+  if (mp <= 0) return { adat: javitott ? { ...a, sziv: most } : a, sajatUtolso: kezdet >= most ? most : sajat };
+  const ujSziv = delta > JATEKIDO_LEPES_MAX_MS ? most : kezdet + mp * 1000;      // a 6 mp feletti kihagyott idő nem számít be
   const ma = nap(most), [k, j, z] = sorOf(a, ma);
-  return { adat: { ...sorba(a, ma, [k, j + mp, z]), sziv: most }, sajatUtolso: most };
+  return { adat: { ...sorba(a, ma, [k, j + mp, z]), sziv: ujSziv }, sajatUtolso: ujSziv };
 }
 
 export const jatekidoPerc = (a, n) => Math.floor(sorOf(a, n)[1] / 60);
