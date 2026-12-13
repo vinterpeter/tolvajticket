@@ -51,7 +51,7 @@ try {
   if (api.most !== 1700000000000) bukik(`most(): ${api.most}`);
   if (api.lathato !== false) bukik(`lathato(): ${api.lathato}`);
   if (!Array.isArray(api.naplo)) bukik('naplo() nem tömb');
-  if (api.adat !== null) bukik(`adat(): ${api.adat}`);
+  if (api.adat?.v !== 1) bukik(`adat(): ${JSON.stringify(api.adat)}`); // E2 óta az adatkulcs nyers állapota
 
   // útvonal-kitörés: nyers kérésekkel (a böngésző normalizálná); a szerver nem szolgálhat ki gyökéren kívüli fájlt
   const nyersKeres = ut => new Promise((ok, no) => { const q = httpKeres({ host: '127.0.0.1', port: new URL(srv.url).port, path: ut }, r => { let t = ''; r.on('data', d => { t += d; }); r.on('end', () => ok({ status: r.statusCode, t })); }); q.on('error', no); q.end(); });
