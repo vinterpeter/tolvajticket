@@ -32,10 +32,13 @@ export function keszitTarolo(tarolo, { ujMag, most = () => Date.now() }) {
   const ismert = new Set(), nyom = x => { let h = 2166136261; for (let i = 0; i < x.length; i++) h = Math.imul(h ^ x.charCodeAt(i), 16777619); return `${x.length}:${h >>> 0}`; };
   const lat = x => { utolsoNyers = x; if (typeof x === 'string') ismert.add(nyom(x)); };
 
-  /** Az -elozo-n álló ép v2 (a régi build hagyta) a FELULIRT_KULCS-ra; felülírható, a hibája nem akadályoz (E2-REG). */
-  function felulirtba(e) {
+  /**
+   * Az -elozo-n álló ép v2 (a régi build hagyta) a FELULIRT_KULCS-ra; felülírható, a hibája nem akadályoz (E2-REG). `uresbe`: csak
+   * üres FELULIRT-ra (Új játék, masolat foglalt ága: ott az ép -elozo megmarad; így a D42 szerint odaírt saját v2-t nem írja vissza).
+   */
+  function felulirtba(e, uresbe = false) {
     const f = olvas(FELULIRT_KULCS);
-    if (f.ok && f.ertek !== e) probal(FELULIRT_KULCS, e);
+    if (f.ok && f.ertek !== e && (!uresbe || f.ertek === null)) probal(FELULIRT_KULCS, e);
   }
 
   /** A hibás nyers érték másolata; hamis, ha visszatölthető érték másolata nem sikerült. Az ép v2 az -elozo-n foglalt (mint régen a jövőbeli). */
@@ -44,8 +47,8 @@ export function keszitTarolo(tarolo, { ujMag, most = () => Date.now() }) {
     if (!e.ok) return forras === 'uj';
     if (e.ertek === nyers) return true;
     const ef = besorol(e.ertek);
-    if (ef === 'ep') felulirtba(e.ertek);
     const foglalt = forras !== 'jovobeli' && (ef === 'jovobeli' || ef === 'ep');
+    if (ef === 'ep') felulirtba(e.ertek, foglalt);
     const ertek = forras === 'uj' && nyers.length > MAX_MERET ? nyers.slice(0, MAX_MERET) : nyers;
     return probal(foglalt ? ELOZO2_KULCS : ELOZO_KULCS, ertek) || forras === 'uj';
   }
@@ -182,7 +185,7 @@ export function keszitTarolo(tarolo, { ujMag, most = () => Date.now() }) {
       const e = olvas(ELOZO_KULCS);
       if (e.ok && e.ertek !== null) {
         const ef = besorol(e.ertek);
-        if (ef === 'ep') felulirtba(e.ertek);
+        if (ef === 'ep') felulirtba(e.ertek, true);
         else if (ef !== 'jovobeli') torol(ELOZO_KULCS);
       }
       torol(ELOZO2_KULCS);

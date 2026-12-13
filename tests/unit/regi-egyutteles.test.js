@@ -44,3 +44,22 @@ Deno.test('E2-JAV-2 (B) – a régi fül egyszer látta a v2-t (elavult -elozo):
   ok(!v2Szoveg(st.getItem(K.F))); is(st.getItem(K.E1), elavult, 'a régi Új játéka a v2-t (jövőbelit) meghagyta');
   ellenoriz(st, uj, sajat, A0);
 });
+
+// E2-JAV-9 – a (B) folytatása: a D42 szerint a FELULIRT-ra írt saját v2 tartós – az új build későbbi Új játéka, egy friss fül
+// betöltése és a sérült F másolatszabálya (masolat) sem írja vissza az -elozo elavult v2-jével, memóriától függetlenül.
+Deno.test('E2-JAV-9 – (B) után az új build Új játéka, friss betöltése és sérült-F betöltése: a FELULIRT mindvégig a fül saját legutóbbi v2-je', () => {
+  const { st, regi, uj } = kezdet();
+  regi.alkalmaz(a => ({ allas: { ...a, penz: a.penz + 50 }, esemenyek: [] })); const elavult = st.getItem(K.E1);
+  ok(!uj.alkalmaz(noveles).hiba); ok(!uj.alkalmaz(noveles).hiba);
+  const sajat = st.getItem(K.F), A0 = st.getItem(K.ADAT); ok(sajat !== elavult);
+  regi.ujJatek(99); ellenoriz(st, uj, sajat, A0);
+  const all = lepes => {
+    is(st.getItem(K.FEL), sajat, `${lepes}: a FELULIRT a fül saját legutóbbi v2-je`);
+    is(st.getItem(K.M), K2, `${lepes}: M = a legelső nyers v1, bájtra`); is(st.getItem(K.ADAT), A0, `${lepes}: az adatkulcs érintetlen`);
+    is(st.getItem(K.E1), elavult, `${lepes}: az -elozo ép v2-je megmarad (D41)`);
+  };
+  uj.ujJatek(7); all('új build Új játéka'); ok(v2Szoveg(st.getItem(K.F)));
+  is(keszit(st).betolt().forras, 'ep'); all('friss fül betöltése');
+  st.kivulrol(K.F, '{{{'); is(keszit(st).betolt().forras, 'uj'); all('sérült F (masolat-út)'); is(st.getItem(K.E2), '{{{', 'a hibás nyers érték az -elozo-2-n');
+  keszit(st).betolt(); all('újratöltés');
+});

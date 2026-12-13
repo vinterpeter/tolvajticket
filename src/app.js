@@ -70,6 +70,7 @@ function kerdes(cim, szoveg, igen, nem = 'Mégse') {
 function muvelet(atmenet) {
   const r = tar.alkalmaz(atmenet);
   if (r.frissitve) {
+    betoltes.forras = r.forras;
     minijatekFut?.abort();
     if (r.torolve) { jelzes(SZ.mentesTorolve); kepernyo = 'kezdo'; }
     else if (r.forras === 'jovobeli') { kepernyo = 'kezdo'; }
