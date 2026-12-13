@@ -35,3 +35,7 @@ export const KONNYITES_HIBANKENT = 3;                          // ennyi hiba ut�
 export const IDO_MAX_MP = 600;                                 // egy kimenet ideje legfeljebb 10 perc
 export const TISZTA_MAX_HIBA = 1;                              // ennyi hibáig „tiszta” a siker (könnyítés nélkül)
 export const MODELL = { ablak: 8, minimum: 5, felsoSzam: 875, felsoNev: 1000, alsoSzam: 1, alsoNev: 2 }; // 0,875 és 0,5 egész arányban
+
+// Jelvények (spec „Jelvények”): kézi sikerek száma bronzhoz / ezüsthöz; arany: kézi siker legalább ebben a fokozatban
+export const JELVENY_KUSZOB = { bronz: 5, ezust: 15 };
+export const ARANY_MIN_FOKOZAT = 2;

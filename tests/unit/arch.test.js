@@ -4,7 +4,7 @@ import { ok, deepStrictEqual as eq } from 'node:assert/strict';
 import { walk } from './_fajlok.js';
 
 const SRC = new URL('../../src/', import.meta.url).pathname;
-const TISZTA = /^(lib|data|puzzles|sites\/(gen|sablonok|lathatosag|kamera))\b|^(state|mentes|nehezseg|kimenet|modell|adat)\.js$/;
+const TISZTA = /^(lib|data|puzzles|sites\/(gen|sablonok|lathatosag|kamera))\b|^(state|mentes|nehezseg|kimenet|modell|adat|motivacio|idokorlat)\.js$/;
 const TILTOTT = /\b(window|document|localStorage|sessionStorage|navigator|indexedDB|fetch|XMLHttpRequest|performance|Math\.random|Date\.now|new Date|setTimeout|setInterval|requestAnimationFrame)\b/;
 
 // E2: a helyi naptári nap a Date helyi mezőiből számolódik (D26) – a lib/nap.js az egyetlen hely, ahol `new Date(ms)` megengedett
