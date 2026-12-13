@@ -167,7 +167,8 @@ button { font-family: inherit; }
 
 /* E8b – ünneplés: teljes képernyős réteg sugárzó háttérrel, képregénykocka, Bagoly főnök, bepattanó érmék */
 .mv-unnep-reteg { background: #FFC233; overflow: hidden auto; isolation: isolate; padding: 40px 48px; }
-.mv-unnep-reteg::before { content: ''; position: fixed; left: 50%; top: 50%; width: 240vmax; height: 240vmax; margin: -120vmax 0 0 -120vmax; z-index: -1;
+/* a forgó réteg: 150vmax (a beírt kör sugara 75vmax ≥ a képernyő félátlója), a forgás véges (3 kör) */
+.mv-unnep-reteg::before { content: ''; position: fixed; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; z-index: -1;
   background: repeating-conic-gradient(#FFD34D 0 9deg, #FFB800 9deg 18deg); }
 .mv-unnep-reteg::after { content: ''; position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 8px var(--tinta), inset 0 0 0 18px var(--piros), inset 0 0 0 21px var(--tinta); }
 .mv-unnep { width: min(1060px, 100%); display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; padding: 6px 0; }
@@ -199,7 +200,7 @@ button { font-family: inherit; }
 .mv-erem-tarto { isolation: isolate; }
 
 /* Mozgás (csak ha a rendszer nem kér csökkentést; a JS is csak akkor teszi fel a .mv-mozgas osztályt) */
-.mv-mozgas::before { animation: mv-forog 50s linear infinite; }
+.mv-mozgas::before { animation: mv-forog 50s linear 3; }
 .mv-mozgas .mv-u-cim { animation: mv-zoom .55s cubic-bezier(.2, 1.6, .4, 1) both; }
 .mv-mozgas .mv-szintjel { animation: mv-lepattan .7s .25s cubic-bezier(.3, 1.5, .5, 1) both; }
 .mv-mozgas .mv-kocka { animation: mv-becsuszik .5s .2s ease-out both; }
@@ -291,3 +292,35 @@ button { font-family: inherit; }
   .mv-hely-oszlop > :nth-child(1) { grid-row: 1; } .mv-hely-oszlop > :nth-child(2) { grid-row: 2; } .mv-hely-oszlop > :nth-child(3) { grid-row: 3; }
   .mv-hely-oszlop:nth-child(n+4) > :nth-child(1) { grid-row: 4; } .mv-hely-oszlop:nth-child(n+4) > :nth-child(2) { grid-row: 5; } .mv-hely-oszlop:nth-child(n+4) > :nth-child(3) { grid-row: 6; }
 }
+
+/* E11 – rang a fejlécben, Nagy kihívás kapcsoló, „Új csillag” ünneplés, Fejlődésem tipp-sorok, Mai jelentés */
+.felso .rang-jel { height: auto; min-height: 52px; padding: 4px 14px; flex-direction: column; justify-content: center; align-items: center; gap: 0; line-height: 1.1; flex-shrink: 0; }
+.felso .rang-nev { font-size: 18px; white-space: nowrap; }
+.felso .rang-szint { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.mv-u-elo { transform: rotate(-2deg); }
+.mv-u-rang { white-space: nowrap; }
+.kihivas-sor { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 12px; border: 3px dashed var(--tinta); border-radius: 8px; background: var(--papir); }
+.kihivas-gomb { min-height: 56px; min-width: 200px; display: inline-flex; align-items: center; gap: 12px; font-size: 20px; touch-action: manipulation; }
+.kihivas-allapot { min-width: 48px; justify-content: center; font-size: 16px; background: #fff; color: var(--tinta); }
+.kihivas-figy { margin: 0; flex: 1 1 220px; font-size: 18px; font-weight: 700; }
+.mv-ujcsillagok { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; width: 100%; }
+.mv-ujcsillag { width: min(320px, 100%); padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center; text-align: left; box-shadow: 6px 6px 0 var(--tinta); }
+.mv-ujcsillag .mv-kep-nev { font-size: 22px; }
+.mv-ujcsillag .mv-kep-szoveg { grid-column: 1 / -1; font-size: 18px; font-weight: 400; }
+.mv-mozgas .mv-ujcsillag { animation: mv-pattan .5s calc(.35s + var(--i, 0) * .3s) cubic-bezier(.3, 1.8, .5, 1) both; }
+.mv-tipp { font-weight: 700 !important; }
+.mv-tipp-gomb { font: inherit; color: var(--tinta); text-align: left; cursor: pointer; min-height: 44px; border-style: solid; box-shadow: 4px 4px 0 var(--tinta); background: #fff; position: relative; padding-right: 44px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.mv-tipp-gomb:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--tinta); }
+.mv-tipp-nyil { position: absolute; right: 12px; top: 50%; margin-top: -11px; transform: rotate(180deg); display: grid; }
+.ticket[data-kiemelt="1"] { outline: 5px solid var(--piros); outline-offset: 3px; }
+.mv-jelentes { width: 100%; padding: 12px 16px; background: #fff; border: 3px solid var(--tinta); border-radius: 8px; box-shadow: 4px 4px 0 var(--tinta); text-align: left; }
+.mv-jelentes h3 { margin: 0 0 6px; font-size: 24px; }
+.mv-jelentes p { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.4; }
+/* jelvények + „Új csillag” egy képernyőn: tömörebb, hogy a „Tovább” görgetés nélkül látsszon */
+.mv-unnep[data-osszevont] { gap: 10px; }
+.mv-unnep[data-osszevont] .mv-u-cim { font-size: clamp(32px, 4.4vw, 50px); }
+.mv-unnep[data-osszevont] .mv-erem-tarto { padding: 8px; }
+.mv-unnep[data-osszevont] .mv-erem { --m: 64px !important; }
+.mv-unnep[data-osszevont] .mv-ujcsillag { padding: 10px 14px; }
+.mv-unnep[data-osszevont] .mv-ujcsillag .mv-kep-szoveg { font-size: 16px; }

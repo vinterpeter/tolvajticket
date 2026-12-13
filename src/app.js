@@ -17,7 +17,9 @@ import { telepitTesztKampo, most, lathato, naplo } from './teszt-kampo.js';
 import { keszitJatek } from './jatek.js';
 import { SZ } from './szovegek.js';
 import { nap } from './lib/nap.js';
-import { FELIRAT } from './szoveg-tervezet.js';
+import { FELIRAT, KIHIVAS, FELIRAT_E11, rangNev, szintCim } from './szoveg-tervezet.js';
+import { maiJelentes } from './jelentes.js';
+import { elfogadhato } from './idokorlat.js';
 import { celSavElem, unnepReteg, jelvenyfal, tortenet, fejlodesem, lezaro, szuloKerdes, szuloSarok, frissitSzuloSarok } from './ui/motivacio-ui.js';
 import { szuloModban, kellSzuloKerdes, lezaroUjra } from './felulet-logika.js';
 
@@ -31,9 +33,12 @@ hang.zene(beallitas.zene); hang.felolvasas(beallitas.felolvasas);
 try { navigator.storage?.persist?.(); } catch { /* nem támogatott */ }
 
 let kepernyo = 'kezdo', ful = 'munkak', boltFul = 'eszkoz', elinditva = false;
+let kiemelt = null; // a Fejlődésem tippjéről koppintott küldetés: a Munkák lapon kiemelve (data-kiemelt="1")
 let makett = null, elonezet = null, minijatekFut = null;
 let lezaroAll = jatek.lezaroAllapot(), fuggoLezaro = false, unnepMegy = false; // lezáró képernyő; a küldetés vége után, az ünneplés után áll be
 const allas = () => tar.allas();
+/** A modell eltolásai típusonként (a Nagy kihívás láthatóságához, az elfogadáskori értékkel). */
+const eltolasok = () => Object.fromEntries(Object.entries(jatek.adat().modell ?? {}).map(([t, m]) => [t, m?.e ?? 0]));
 
 // ---------- segédek ----------
 function mentBeallitas() { try { window.localStorage.setItem(BEALLITAS_KULCS, JSON.stringify(beallitas)); } catch { /* csak memória */ } }
@@ -127,9 +132,12 @@ async function unnepek() {
       if (!elem) break;
       naplo('unnep', elem);
       if (elem.t === 'szint') hang.jelez('szintlepes');
-      await unnepReteg(elem);
+      // a jelvények és az utánuk következő „Új csillag” elem egy képernyőn, egy „Tovább”-bal (spec: összevonva; CSIL-08)
+      const kov = elem.t === 'jelvenyek' && allas().fugg?.[1]?.t === 'csillagok' ? allas().fugg[1] : null;
+      await unnepReteg(elem, { stat: jatek.adat().stat, csillagok: kov });
       const r = muvelet(() => jatek.nyugtaz(elem));
       if (r.hiba && r.hiba !== 'elavult') break;                                   // pl. csak olvasható mentés: nem ismételjük
+      if (kov && !r.hiba) { const r2 = muvelet(() => jatek.nyugtaz(kov)); if (r2.hiba && r2.hiba !== 'elavult') break; }
     }
   } finally { unnepMegy = false; }
 }
@@ -196,7 +204,7 @@ function felsoSav() {
   const arany = felso === null ? 1 : (a.hirnev - also) / (felso - also);
   return el('header', { class: 'felso tt-felso' },
     el('div', { class: 'logo' }, el('span', { class: 'tt-chip-id logo-ikon' }, ikon('munkak')), el('span', { class: 'tt-cim' }, 'TolvajTicket')),
-    el('span', { class: 'tt-szint szint', 'data-teszt': 'szint' }, `${sz}. szint`),
+    el('div', { class: 'tt-szint szint rang-jel' }, el('b', { class: 'rang-nev', 'data-teszt': 'rang' }, rangNev(sz)), el('span', { class: 'rang-szint', 'data-teszt': 'szint' }, szintCim(sz))),
     el('div', { class: 'hirnev' }, ikon('hirnev'), el('span', {}, 'Hírnév'),
       el('div', { class: 'tt-sav', role: 'img', 'aria-label': `Hírnév: ${a.hirnev}` }, el('i', { style: `width:${Math.round(Math.max(0, Math.min(1, arany)) * 100)}%` })),
       el('span', { 'data-teszt': 'hirnev' }, felso === null ? `${a.hirnev} · MAX` : `${a.hirnev}/${felso}`)),
@@ -212,13 +220,29 @@ function iranyitopult() {
   const sav = el('nav', { class: 'oldalsav', 'aria-label': 'Menü' }, fulek.map(([k, n, ik]) =>
     el('button', { class: 'tt-fül', 'aria-selected': String(ful === k), 'data-ful': k, onclick: () => { ful = k; rajzol(); } }, ikon(ik, 26), n)));
   app.append(el('div', { class: 'tt-root', style: 'display:flex;flex-direction:column;height:100%' }, felsoSav(), celSavElem(allas()), el('div', { class: 'torzs' }, sav, tartalom)));
-  if (ful === 'munkak') { if (lezaroAll && !allas().munka) lezaro(tartalom, { onFul: k => { ful = k; rajzol(); } }); else munkak(tartalom); }
+  if (ful !== 'munkak') kiemelt = null;
+  if (ful === 'munkak') {
+    if (lezaroAll && !allas().munka) lezaro(tartalom, { onFul: k => { ful = k; rajzol(); }, jelentes: maiJelentes(jatek.adat(), allas(), most()) }); // a Mai jelentés a lezárás utáni állapotból
+    else { munkak(tartalom); kiemel(); }
+  }
   else if (ful === 'jelvenyfal') jelvenyfal(tartalom, allas());
-  else if (ful === 'fejlodesem') fejlodesem(tartalom, jatek.adat());
+  else if (ful === 'fejlodesem') {
+    // a tipp csak elfogadható napon (nincs lezáró, a korlát enged) és futó küldetés nélkül koppintható (K2: munka !== null)
+    fejlodesem(tartalom, jatek.adat(), { haladas: allas(), elfogadhatoMa: !lezaroAll && elfogadhato(jatek.adat(), most()), munkaNyitva: allas().munka !== null,
+      onTipp: id => { ful = 'munkak'; kiemelt = id; rajzol(); } });
+  }
   else if (ful === 'tortenet') tortenet(tartalom, allas());
   else if (ful === 'bolt') bolt(tartalom);
   else if (ful === 'ruhatar') ruhatar(tartalom);
   else garazs(tartalom);
+}
+
+/** A kiemelt küldetés csempéje: `data-kiemelt="1"`, görgetve látható; a következő rajzolásig marad. */
+function kiemel() {
+  const e = kiemelt && !allas().munka && app.querySelector(`.oszlopok [data-ticket="${kiemelt}"]`);
+  if (!e) return;
+  e.setAttribute('data-kiemelt', '1');
+  e.scrollIntoView({ block: 'center', behavior: 'auto' });
 }
 
 function ticketKartya(t, opciok = {}) {
@@ -268,13 +292,26 @@ function ticketReszlet(id) {
   const eszk = n.eszkozok.length ? n.eszkozok.map(e => el('span', { class: `tt-chip ${e.megvan ? 'tt-ok' : e.fajta === 'kotelezo' ? 'tt-rossz' : 'tt-figy'}` },
     e.megvan ? ikon('kesz', 16) : ikon('zart', 16),
     e.megvan ? `${e.nev} – megvan` : e.fajta === 'kotelezo' ? `${e.nev} – hiányzik` : `Ajánlott: ${e.nev} (nélküle nagyon nehéz)`)) : [el('span', { class: 'tt-chip tt-ok' }, 'Nem kell eszköz')];
+  // Nagy kihívás: csak elfogadható küldetésnél és ha van mit nehezíteni (kihivasLathato); alapból ki, a mondat nem szól (D45)
+  let kihivas = false;
+  const kihivasLatszik = n.elfogadhato && S.kihivasLathato(allas(), id, eltolasok());
+  const kapcsGomb = el('button', { class: 'tt-gomb tt-gomb-masod kihivas-gomb', role: 'switch', 'aria-checked': 'false', 'data-teszt': 'kihivas',
+    onclick: () => {
+      kihivas = !kihivas;
+      kapcsGomb.setAttribute('aria-checked', String(kihivas));
+      kapcsGomb.className = `tt-gomb ${kihivas ? 'tt-gomb-fo' : 'tt-gomb-masod'} kihivas-gomb`;
+      allapotJel.textContent = kihivas ? FELIRAT_E11.kihivasBe : FELIRAT_E11.kihivasKi;
+    } }, el('span', { class: 'kihivas-nev' }, KIHIVAS.cim));
+  const allapotJel = el('span', { class: 'tt-chip kihivas-allapot', 'data-teszt': 'kihivas-allapot' }, FELIRAT_E11.kihivasKi);
+  kapcsGomb.append(allapotJel);
+  const kihivasSor = kihivasLatszik ? el('div', { class: 'kihivas-sor', 'data-teszt': 'kihivas-sor' }, kapcsGomb, el('p', { class: 'kihivas-figy' }, KIHIVAS.figyelmeztetes)) : null;
   const okSzoveg = n.ok === 'lakat' ? `Ez a munka ${n.szintTol.replace('Szint ', '')} szinttől érhető el.` : n.ok === 'folyamatban' ? 'Egyszerre csak egy munkád lehet. Előbb fejezd be vagy add fel a mostanit.' : null;
   const elfogad = el('button', { class: 'tt-gomb tt-gomb-fo tt-cim', style: 'font-size:24px', disabled: !n.elfogadhato, 'data-teszt': 'elfogadom',
     onclick: () => {
-      const v = muvelet(() => jatek.elfogad(id));
+      const v = muvelet(() => jatek.elfogad(id, { kihivas }));
       if (v.hiba === 'korlat') { r.remove(); return; }
       if (v.hiba || v.frissitve) return;
-      r.remove(); kepernyo = 'helyszin'; rajzol();
+      kiemelt = null; r.remove(); kepernyo = 'helyszin'; rajzol();
     } }, n.ujra ? 'Újra elvállalom' : 'Elfogadom');
   r.append(el('div', { class: 'tt-kartya modal', role: 'dialog', 'aria-label': t.cim },
     el('div', { class: 'sorok' }, el('span', { class: 'tt-chip tt-chip-id tt-cim', style: 'font-size:18px' }, t.id), el('span', { class: 'tt-chip tt-zart' }, HELYSZINEK[t.fok].nev), csillagok(n.csillag)),
@@ -286,6 +323,7 @@ function ticketReszlet(id) {
     el('div', {}, el('b', {}, 'Eszközök'), el('div', { class: 'sorok', style: 'margin-top:6px' }, eszk)),
     n.kell.map(k => el('div', { class: 'kell', 'data-teszt': 'kell' }, k.szoveg)),
     okSzoveg ? el('div', { class: 'kell' }, okSzoveg) : null,
+    kihivasSor,
     el('div', { class: 'gombsor' }, el('button', { class: 'tt-gomb tt-gomb-masod', onclick: () => r.remove() }, ikon('vissza'), 'Vissza'), n.ok === 'lakat' ? null : elfogad)));
   document.body.append(r);
   hang.mond(SZ.ticket(t, n.kell.map(k => k.szoveg)));

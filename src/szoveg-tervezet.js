@@ -128,3 +128,39 @@ export function celSzoveg({ kiirtKulcs, kimondottKulcs, param = {} }) {
   };
   return { kiirt: egy(kiirtKulcs), kimondott: egy(kimondottKulcs) };
 }
+
+// ---------- Módosítás 1 (E11; D48, D49) – ideiglenes szövegek, nincsenek felvéve ----------
+
+/** Rang szintenként (Játékszámok „Rang”); a rang a szintből adódik, nem tárolt adat. */
+export const RANG = Object.freeze(['Újonc', 'Nyomkereső', 'Ügynök', 'Titkos ügynök', 'Mesterügynök', 'Főügynök']);
+/** A szint rangja; a tartományon kívüli (vagy nem szám) szint a vágott értékre esik. */
+export const rangNev = szint => RANG[Math.min(RANG.length, Math.max(1, Math.trunc(Number(szint)) || 1)) - 1];
+
+export const UJ_CSILLAG_FEJLEC = 'Új csillag!';
+export const KIHIVAS = Object.freeze({ cim: 'Nagy kihívás', figyelmeztetes: 'Nehezebb lesz, és a hiba itt is gyanús.' });
+
+/** A tipp-sor szövege (K1): „Itt találkozol vele: <helyszín>”, „… – a(z) N. szinten nyílik”, „… – kell hozzá: <eszköz>”. */
+export function tippSzoveg(sor) {
+  const hely = HELYSZIN_NEV[sor?.fok] ?? '';
+  const eleje = `Itt találkozol vele: ${hely}`;
+  if (sor?.valtozat === 'szinten') return `${eleje} – ${sor.fok === 5 ? 'az' : 'a'} ${sor.fok}. szinten nyílik`;
+  if (sor?.valtozat === 'kell') return `${eleje} – kell hozzá: ${ESZKOZ_NEV[sor.eszkoz] ?? ''}`;
+  return eleje;
+}
+
+/** A Mai jelentés mondatai: N = 1…10 „Ma N küldetést fejeztél be.”, N > 10 „Ma több mint 10 …”; M ≥ 1 „M új jelvényt szereztél.” */
+export function jelentesMondatok({ n, m }) {
+  const ki = [];
+  if (Number.isSafeInteger(n) && n > 10) ki.push('Ma több mint 10 küldetést fejeztél be.');
+  else if (Number.isSafeInteger(n) && n >= 1) ki.push(`Ma ${n} küldetést fejeztél be.`);
+  if (Number.isSafeInteger(m) && m >= 1) ki.push(`${m} új jelvényt szereztél.`);
+  return ki;
+}
+
+/** Az E11 felületi szövegei (Fejlődésem tipp-fejléc, Mai jelentés címe, kapcsoló állapota). */
+export const FELIRAT_E11 = Object.freeze({
+  tippFejlec: 'Még minden képesség előtted áll! Koppints egy helyszínre, és indulhat az első küldetés.',
+  maiJelentes: 'Mai jelentés',
+  kihivasBe: 'Be',
+  kihivasKi: 'Ki',
+});

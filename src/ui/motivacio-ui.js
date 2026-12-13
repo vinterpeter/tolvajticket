@@ -1,4 +1,5 @@
-// A motivációs felület (E8, E8b): cél-sáv, ünneplés, Jelvényfal, Történet, Fejlődésem, szülői kérdés és szülői sarok, lezáró.
+// A motivációs felület (E8, E8b, E11): cél-sáv, ünneplés (rang, „Új csillag”), Jelvényfal, Történet, Fejlődésem („Itt találkozol vele”),
+// szülői kérdés és szülői sarok, lezáró (Mai jelentés).
 // Az „A · Képregény-panel” tokenjeivel (tokens.css); a szövegek az ideiglenes szoveg-tervezet.js-ből. Ezek a mondatok nincsenek
 // felvéve, ezért itt semmi nem kerül a felolvasásba (az E7/E9 köti be). Minden érintési felület ≥ 44 × 44 CSS px.
 import { el, ures } from './dom.js';
@@ -6,6 +7,7 @@ import { ikon } from './ikonok.js';
 import { bagoly, helyszinKep, jelenetKep } from './rajzok.js';
 import { celSav, csillag } from '../motivacio.js';
 import { falModell, gyakorloHely } from '../jelvenyfal.js';
+import { tippek, koppinthato } from '../tipp.js';
 import { szint } from '../state.js';
 import { JELVENYEK, JELVENY_IDK, FELADVANY_TIPUSOK } from '../data/jelvenyek.js';
 import { kerdezo, ellenoriz, tipusSor, hetiSorok, osszefoglalo, fajlnev } from '../szulo.js';
@@ -14,12 +16,14 @@ import { szuloModban, szuloIras } from '../felulet-logika.js';
 import {
   FELIRAT as F, JELVENY_SZOVEG, JELENET_SZOVEG, KEPESSEG, TIPUS_NEV, HELYSZIN_NEV, HELYSZIN_LEIRAS,
   celSzoveg, szintCim, elerted, ujHelyszin, megszerezve, csillagCimke, szorzasKerdes,
+  rangNev, UJ_CSILLAG_FEJLEC, tippSzoveg, jelentesMondatok, FELIRAT_E11,
 } from '../szoveg-tervezet.js';
 
 const META = Object.fromEntries(JELVENYEK.map(j => [j.id, j]));
 const veletlen = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32; } catch { return Math.random(); } };
 const alapKerdez = kerdezo(veletlen); // egyszer: az előző kérdés a megnyitások között is megmarad (D18)
 export const TOVABB_TILTAS_MS = 600;  // az ünneplés „Tovább” gombja megjelenés után ennyi ideig tiltott (dupla érintés)
+export const RESZLET_ZAR_MS = 300;    // a jelvény-részlet háttér-koppintása csak a megnyitás után ennyivel zár (a nyitó érintés ne zárja)
 
 // ---------- közös elemek ----------
 
@@ -67,10 +71,11 @@ export function celSavElem(haladas) {
 const kocka = (kep, ...rajta) => el('figure', { class: 'mv-kocka' }, kep, ...rajta);
 const bagolyPortre = () => el('span', { class: 'mv-bagoly-portre' }, bagoly());
 
-function unnepTartalom(elem) {
+function unnepTartalom(elem, { stat } = {}) {
   if (elem.t === 'szint') {
     const n = elem.n, uj = HELYSZIN_NEV[n];
-    return [el('div', { class: 'tt-cim mv-u-cim' }, F.unnep.szintlepes), el('div', { class: 'tt-szint mv-szintjel tt-cim' }, szintCim(n)),
+    return [el('div', { class: 'mv-alcim mv-u-elo' }, F.unnep.szintlepes), el('div', { class: 'tt-cim mv-u-cim mv-u-rang', 'data-teszt': 'unnep-rang' }, rangNev(n)),
+      el('div', { class: 'tt-szint mv-szintjel tt-cim' }, szintCim(n)),
       el('div', { class: 'mv-u-sor' },
         uj ? kocka(helyszinKep(n), el('span', { class: 'mv-uj tt-cim' }, 'Új!')) : null,
         el('div', { class: 'tt-buborek mv-u-szoveg' }, el('p', {}, elerted(n)), uj ? el('p', { class: 'mv-u-hely' }, ujHelyszin(n)) : null,
@@ -80,6 +85,15 @@ function unnepTartalom(elem) {
   if (elem.t === 'jelvenyek') {
     const ids = elem.ids.filter(id => JELVENY_SZOVEG[id]);
     return [el('div', { class: 'tt-cim mv-u-cim' }, ids.length > 1 ? F.unnep.jelvenyTobb : F.unnep.jelveny1), jelvenyLista(ids)];
+  }
+  if (elem.t === 'csillagok') {
+    const ids = (elem.ids ?? []).filter(t => KEPESSEG[t]);
+    return [el('div', { class: 'tt-cim mv-u-cim' }, UJ_CSILLAG_FEJLEC), el('div', { class: 'mv-ujcsillagok' }, ids.map((t, i) => {
+      // a mostani állapot a statisztikából; a tiszta kimenet után legalább 1 csillag és „Már tudod” (törölt adatnál is van mondat)
+      const n = Math.max(1, csillag(stat ?? {}, t).csillag), k = KEPESSEG[t];
+      return el('div', { class: 'tt-kartya mv-ujcsillag', style: `--i:${i}`, 'data-csillag': t },
+        el('b', { class: 'mv-kep-nev' }, k.nev), csillagSor(n), el('span', { class: 'mv-kep-szoveg' }, k.fokozat[n - 1]));
+    }))];
   }
   if (elem.t === 'atallas') {
     const ids = (elem.jelvenyek ?? []).filter(id => JELVENY_SZOVEG[id]);
@@ -100,16 +114,16 @@ const jelvenyLista = (ids, kicsi = false) => el('div', { class: `mv-jelvenylista
   ids.map((id, i) => el('div', { class: 'mv-jelveny-kicsi', style: `--i:${i}` }, el('span', { class: 'mv-erem-tarto' }, erem(id, true, kicsi ? 60 : 88)), el('span', {}, JELVENY_SZOVEG[id].nev))));
 
 /**
- * Az ünneplés rétege egy függő elemmel; a Promise a „Tovább”-ra teljesül. A gomb megjelenés után `TOVABB_TILTAS_MS`-ig és az első
+ * Az ünneplés rétege egy függő elemmel (jelvényeknél a `csillagok`: az utána következő „Új csillag” elem ugyanazon a képernyőn); a Promise a „Tovább”-ra teljesül. A gomb megjelenés után `TOVABB_TILTAS_MS`-ig és az első
  * érintés után tiltott: egy dupla érintés második fele nem nyugtázza a következő, még nem látott elemet.
  */
-export function unnepReteg(elem) {
+export function unnepReteg(elem, { stat = {}, csillagok = null } = {}) {
   return new Promise(kesz => {
     let kesz_ = false;
     const gomb = el('button', { class: 'tt-gomb tt-gomb-fo mv-tovabb', 'data-teszt': 'unnep-tovabb', disabled: true,
       onclick: () => { if (gomb.disabled || kesz_) return; kesz_ = true; gomb.disabled = true; r.remove(); kesz(); } }, F.tovabb);
     setTimeout(() => { if (!kesz_) gomb.disabled = false; }, TOVABB_TILTAS_MS);
-    const r = reteg(el('div', { class: `mv-unnep mv-unnep-${elem.t}`, role: 'dialog', 'aria-label': elem.t, 'data-unnep': elem.t }, unnepTartalom(elem), gomb),
+    const r = reteg(el('div', { class: `mv-unnep mv-unnep-${elem.t}`, role: 'dialog', 'aria-label': elem.t, 'data-unnep': elem.t, 'data-osszevont': csillagok ? '1' : null }, unnepTartalom(elem, { stat }), csillagok ? unnepTartalom(csillagok, { stat }) : null, gomb),
       `mv-unnep-reteg${mozgasOk() ? ' mv-mozgas' : ''}`);
   });
 }
@@ -127,7 +141,7 @@ function szamlaloElem(sz) {
 /** Részlet-réteg egy csempéhez: név, feltétel, számláló, és hol gyakorolható (megszerzettnél a dátum). Koppintásra zár. */
 function reszlet(c, sz) {
   const t = JELVENY_SZOVEG[c.id], hely = gyakorloHely(c.id, sz);
-  const zar = () => r.remove();
+  const zar = () => r.remove(), nyitva = performance.now();
   const r = reteg(el('div', { class: 'tt-kartya mv-reszlet', role: 'dialog', 'aria-label': t.nev, 'data-teszt': 'jelveny-reszlet', 'data-jelveny': c.id },
     erem(c.id, c.megvan, 96), el('h2', { class: 'tt-cim' }, t.nev), el('p', { class: 'mv-r-feltetel' }, t.feltetel),
     c.szamlalo ? szamlaloElem(c.szamlalo) : null,
@@ -135,7 +149,14 @@ function reszlet(c, sz) {
       : hely.length ? el('div', { class: 'mv-r-hely' }, el('b', {}, 'Itt gyakorolhatod:'),
         el('div', { class: 'mv-r-helyek' }, hely.map(h => el('span', { class: 'mv-r-helyszin', 'data-helyszin': h.fok }, helyszinKep(h.fok), HELYSZIN_NEV[h.fok])))) : null,
     el('button', { class: 'tt-gomb tt-gomb-fo', 'data-teszt': 'reszlet-bezar', onclick: zar }, F.szuloKerdes.rendben)), 'mv-reszlet-reteg');
-  r.addEventListener('click', e => { if (e.target === r) zar(); });
+  r.addEventListener('click', e => { if (e.target === r && performance.now() - nyitva >= RESZLET_ZAR_MS) zar(); });
+}
+
+/** A helyszín-polc csempéi helyszínenként (a modell csempéiből, a sorrendjükben): [[fok, [csempe…]]…]. */
+function helyCsoportok(csempek) {
+  const m = new Map();
+  for (const c of csempek) { const n = META[c.id]?.helyszin; if (n) { if (!m.has(n)) m.set(n, []); m.get(n).push(c); } }
+  return [...m.entries()].sort((a, b) => a[0] - b[0]);
 }
 
 /** Jelvényfal: „Legközelebb” sor, polcok (típusonként bronz–ezüst–arany, helyszínek, Finálé); a csempére koppintva részlet. */
@@ -150,8 +171,8 @@ export function jelvenyfal(gyoker, haladas) {
     const tipus = META[p.csempek[0].id]?.tipus;
     const fej = el('div', { class: 'tt-oszlopcim mv-polc-cim' }, ikon(tipus ? TIPUS_IKON[tipus] : p.id === 'finale' ? 'hirnev' : 'kesz', 22), el('span', { class: 'tt-cim' }, p.cim));
     const torzs = p.id === 'helyszinek'
-      ? el('div', { class: 'mv-hely-oszlopok' }, [1, 2, 3, 4, 5, 6].map(n => el('div', { class: 'mv-hely-oszlop' }, el('span', { class: 'mv-hely-nev' }, HELYSZIN_NEV[n]),
-        csempe(cs[`teljesitve-${n}`], resz(`teljesitve-${n}`)), csempe(cs[`eszrevetlen-${n}`], resz(`eszrevetlen-${n}`)))))
+      ? el('div', { class: 'mv-hely-oszlopok' }, helyCsoportok(p.csempek).map(([n, cs_]) => el('div', { class: 'mv-hely-oszlop' }, el('span', { class: 'mv-hely-nev' }, HELYSZIN_NEV[n]),
+        cs_.map(c => csempe(c, resz(c.id))))))
       : el('div', { class: 'mv-polc-csempek' }, p.csempek.map(c => csempe(c, p.id === 'finale' ? JELVENY_SZOVEG[c.id].nev : resz(c.id))));
     return el('section', { class: `mv-polc mv-polc-${p.id === 'helyszinek' || p.id === 'finale' ? p.id : 'tipus'}`, 'data-polc': p.id }, fej, torzs, el('div', { class: 'mv-polc-deszka' }));
   };
@@ -176,28 +197,41 @@ export function tortenet(gyoker, haladas) {
   })));
 }
 
-export function fejlodesem(gyoker, adat) {
+/**
+ * Fejlődésem: képességenként csillag és mondat; a még nem próbált képesség sorában az „Itt találkozol vele” tipp (`tippek`). A tipp csak az
+ * „itt” változatnál, elfogadható napon és futó küldetés nélkül koppintható (`koppinthato`): `onTipp(kuldetes)`; a többi sor csak szöveg.
+ * Teljesen üres Fejlődésemnél a biztató fejléc és a 8 tipp-sor.
+ */
+export function fejlodesem(gyoker, adat, { haladas = {}, elfogadhatoMa = false, munkaNyitva = false, onTipp = () => {} } = {}) {
   const sorok = FELADVANY_TIPUSOK.map(t => ({ t, ...csillag(adat.stat, t) }));
-  const ures_ = sorok.every(s => s.csillag === 0);
+  const tipp = tippek(haladas, adat.stat), tippOf = Object.fromEntries(tipp.sorok.map(x => [x.tipus, x]));
   gyoker.append(el('div', { class: 'mv-fej' }, el('h2', { class: 'tt-cim' }, F.fejlodesem.cim)),
-    el('p', { class: 'mv-bevezeto' }, ures_ ? F.fejlodesem.ures : F.fejlodesem.bevezeto),
+    el('p', { class: 'mv-bevezeto', 'data-teszt': tipp.ures ? 'tipp-fejlec' : null }, tipp.ures ? F.fejlodesem.ures : F.fejlodesem.bevezeto),
     el('div', { class: 'mv-kepessegek' }, sorok.map(({ t, csillag: n, gyakorlod }) => {
-      const k = KEPESSEG[t];
-      const szoveg = n === 0 ? F.fejlodesem.nemProbaltad : gyakorlod ? k.gyakorlod : k.fokozat[n - 1];
-      return el('div', { class: `mv-kepesseg ${n ? 'tt-kartya' : 'tt-kartya-zart'}`, 'data-kepesseg': t },
-        el('b', { class: 'mv-kep-nev' }, k.nev), csillagSor(n), el('span', { class: 'mv-kep-szoveg' }, szoveg));
+      const k = KEPESSEG[t], sor = n === 0 ? tippOf[t] : null;
+      const szoveg = sor ? tippSzoveg(sor) : n === 0 ? F.fejlodesem.nemProbaltad : gyakorlod ? k.gyakorlod : k.fokozat[n - 1];
+      const tartalom = [el('b', { class: 'mv-kep-nev' }, k.nev), csillagSor(n), el('span', { class: `mv-kep-szoveg${sor ? ' mv-tipp' : ''}` }, szoveg)];
+      if (sor && koppinthato(sor, { elfogadhatoMa, munkaNyitva })) {
+        let egyszer = false; // dupla koppintás: egy navigáció
+        return el('button', { class: 'mv-kepesseg tt-kartya-zart mv-tipp-gomb', 'data-kepesseg': t, 'data-tipp': sor.valtozat, 'data-kuldetes': sor.kuldetes,
+          onclick: () => { if (egyszer) return; egyszer = true; onTipp(sor.kuldetes); } }, tartalom, el('span', { class: 'mv-tipp-nyil', 'aria-hidden': 'true' }, ikon('vissza', 22)));
+      }
+      return el('div', { class: `mv-kepesseg ${n ? 'tt-kartya' : 'tt-kartya-zart'}`, 'data-kepesseg': t, 'data-tipp': sor ? sor.valtozat : null }, tartalom);
     })));
 }
 
 // ---------- lezáró ----------
 
-/** „Mára ennyi!”: küldetés nem fogadható el; a Jelvényfal, Fejlődésem, Bolt, Ruhatár, Garázs elérhető. */
-export function lezaro(gyoker, { onFul }) {
+/** „Mára ennyi!”: küldetés nem fogadható el; a Jelvényfal, Fejlődésem, Bolt, Ruhatár, Garázs elérhető. `jelentes`: a Mai jelentés ({ n, m } vagy null). */
+export function lezaro(gyoker, { onFul, jelentes = null }) {
+  const mondatok = jelentes ? jelentesMondatok(jelentes) : [];
   const gomb = (k, nev, ik) => el('button', { class: 'tt-gomb tt-gomb-masod', 'data-lezaro-ful': k, onclick: () => onFul(k) }, ikon(ik, 22), nev);
   gyoker.append(el('div', { class: 'mv-lezaro-tarto' }, el('div', { class: 'tt-kartya mv-lezaro', 'data-teszt': 'lezaro' },
     el('div', { class: 'tt-cim mv-nagy' }, F.lezaro.cim),
     el('div', { class: 'mv-bagoly' }, el('span', { class: 'mv-bagoly-arc' }, bagoly()),
       el('div', { class: 'tt-buborek mv-mondatok' }, el('p', {}, F.lezaro.mondat1), el('p', {}, F.lezaro.mondat2))),
+    mondatok.length ? el('section', { class: 'mv-jelentes', 'data-teszt': 'mai-jelentes' }, el('h3', { class: 'tt-cim' }, FELIRAT_E11.maiJelentes),
+      mondatok.map(m => el('p', {}, m))) : null,
     el('div', { class: 'mv-lezaro-gombok' }, gomb('jelvenyfal', F.fulek.jelvenyfal, 'jelveny'), gomb('fejlodesem', F.fulek.fejlodesem, 'fejlodes'),
       gomb('bolt', 'Bolt', 'bolt'), gomb('ruhatar', 'Ruhatár', 'ruhatar'), gomb('garazs', 'Garázs', 'garazs')))));
 }

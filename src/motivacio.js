@@ -67,26 +67,28 @@ export function celSav(h) {
   return { szabaly: 4, param: { hianyzo }, sav: sav(megvan, JELVENY_IDK.length), kiirtKulcs: kulcs, kimondottKulcs: kulcs };
 }
 
-/** Az ünneplési sor egy lezárás után: a nem-jelvény elemek, szint, jelenet, majd az összevont jelvény-elem. */
+/** Az ünneplési sor egy lezárás után: a többi elem, szint, jelenet, majd az összevont jelvény-elem és utána az összevont „Új csillag” elem. */
 export function unnepSor(fugg, lezaras) {
-  const sor = fugg.filter(x => x.t !== 'jelvenyek');
+  const sor = fugg.filter(x => x.t !== 'jelvenyek' && x.t !== 'csillagok');
   if (lezaras.szint) sor.push({ t: 'szint', n: lezaras.szint });
   if (lezaras.jelenet) sor.push({ t: 'jelenet', id: lezaras.jelenet });
   const ids = [...new Set(fugg.filter(x => x.t === 'jelvenyek').flatMap(x => x.ids))];
   if (ids.length) sor.push({ t: 'jelvenyek', ids });
+  const cs = [...new Set(fugg.filter(x => x.t === 'csillagok').flatMap(x => x.ids))];
+  if (cs.length) sor.push({ t: 'csillagok', ids: cs });
   return sor;
 }
 
-/** Lejátszható-e az elem most: átállás és jelenet küldetés közben is (nyitott feladvány nélkül); szint és jelvények csak küldetésen kívül. */
+/** Lejátszható-e az elem most: átállás és jelenet küldetés közben is (nyitott feladvány nélkül); szint, jelvények és csillagok csak küldetésen kívül. */
 export function lejatszhato(elem, { munkaNyitva, feladvanyNyitva }) {
   if (feladvanyNyitva) return false;
   if (elem.t === 'atallas' || elem.t === 'jelenet') return true;
-  return (elem.t === 'szint' || elem.t === 'jelvenyek') && !munkaNyitva;
+  return (elem.t === 'szint' || elem.t === 'jelvenyek' || elem.t === 'csillagok') && !munkaNyitva;
 }
 
 export const nyugtaz = fugg => fugg.slice(1);
 
-const FUGG_KULCSOK = { atallas: ['t', 'jelvenyek', 'finale'], szint: ['t', 'n'], jelenet: ['t', 'id'], jelvenyek: ['t', 'ids'] };
+const FUGG_KULCSOK = { atallas: ['t', 'jelvenyek', 'finale'], szint: ['t', 'n'], jelenet: ['t', 'id'], jelvenyek: ['t', 'ids'], csillagok: ['t', 'ids'] };
 const sima = o => o !== null && typeof o === 'object' && !Array.isArray(o);
 /** Egy `fugg` elem kanonikus szövege (rögzített kulcssorrend; a `szerializal` és a `nyugtaz` összevetése is ezt használja). */
 export function fuggSzoveg(e) {

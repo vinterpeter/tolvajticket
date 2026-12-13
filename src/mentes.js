@@ -20,7 +20,7 @@ const ISMERT = { keszek: new Set(Object.keys(TICKET)), eszkozok: new Set(ESZKOZO
 const FELSO1 = ['v', 'penz', 'hirnev', 'keszek', 'eszkozok', 'ruhak', 'autok', 'ruha', 'auto', 'munka', 'kovMag'];
 const FELSO = [...FELSO1, 'jelvenyek', 'szamlalok', 'latott', 'fugg'];
 const MUNKA1 = ['ticket', 'mag', 'kesz', 'gyanu', 'pontHibak', 'konnyites', 'nyitas', 'ujragen', 'proba'];
-const MUNKA = [...MUNKA1, 'eltolas', 'indit'];
+const MUNKA = [...MUNKA1, 'eltolas', 'indit', 'kihivas'];
 const INDIT = ['kezzel', 'fokozat', 'hibak', 'konnyitesKezd', 'kezdMs'];
 const JELVENY = new Set(JELVENY_IDK), TIPUS = new Set(FELADVANY_TIPUSOK), JELENET = new Set(JELENETEK);
 const HONAP_NAPJAI = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -74,7 +74,7 @@ export function migral(v1, { atallva = false } = {}) {
   const latott = JELENETEK.slice(0, sz);
   if (finale) latott.push('finale');
   const a = { v: VERZIO, penz: v1.penz, hirnev: v1.hirnev, keszek: [...v1.keszek], eszkozok: [...v1.eszkozok], ruhak: [...v1.ruhak], autok: [...v1.autok],
-    ruha: v1.ruha, auto: v1.auto, munka: v1.munka ? { ...v1.munka, eltolas: 0, indit: null } : null, kovMag: v1.kovMag,
+    ruha: v1.ruha, auto: v1.auto, munka: v1.munka ? { ...v1.munka, eltolas: 0, indit: null, kihivas: false } : null, kovMag: v1.kovMag,
     jelvenyek, szamlalok: {}, latott, fugg: [] };
   if (!atallva) a.fugg = [{ t: 'atallas', jelvenyek: Object.keys(jelvenyek).filter(k => k !== 'finale'), finale }];
   else if (!vanHaladas(a)) { a.fugg = [{ t: 'jelenet', id: 'szint-1' }]; a.latott = []; }
@@ -196,6 +196,11 @@ function fuggElem(e) {
       const { ki, rossz } = ismertEgyedi(ids, JELVENY);
       return ki.length ? { elem: { t: 'jelvenyek', ids: ki }, extra: rossz || nKulcs !== 2 } : null;
     }
+    case 'csillagok': {
+      const ids = sajat(e, 'ids'); if (!Array.isArray(ids)) return null;
+      const { ki, rossz } = ismertEgyedi(ids, TIPUS);
+      return ki.length ? { elem: { t: 'csillagok', ids: ki }, extra: rossz || nKulcs !== 2 } : null;
+    }
     case 'atallas': {
       const js = sajat(e, 'jelvenyek'), finale = sajat(e, 'finale');
       if (!Array.isArray(js) || typeof finale !== 'boolean') return null;
@@ -231,7 +236,7 @@ function javitMunka(m, sz, kovMag, javitott, v2) {
   ki.kesz = egesz('kesz', n - 1);
   ki.gyanu = egesz('gyanu', GYANU_MAX);
   for (const k of SZAMLALOK) ki[k] = egesz(k, MAX_SZAMLALO);
-  if (v2) { ki.eltolas = javitEltolas(sajat(m, 'eltolas'), javitott); ki.indit = javitIndit(sajat(m, 'indit'), javitott); }
+  if (v2) { ki.eltolas = javitEltolas(sajat(m, 'eltolas'), javitott); ki.indit = javitIndit(sajat(m, 'indit'), javitott); ki.kihivas = javitKihivas(sajat(m, 'kihivas'), javitott); }
   for (const k of Object.keys(m)) if (!(v2 ? MUNKA : MUNKA1).includes(k)) javitott.push(`munka.${k}`);
   return ki;
 }
@@ -240,6 +245,13 @@ function javitEltolas(x, javitott) {
   if (x === undefined) return 0;
   if (x === -1 || x === 0 || x === 1) return x === 0 ? 0 : x;
   javitott.push('munka.eltolas'); return 0;
+}
+
+/** Nagy kihívás: hiányzó (régi v2) → ki, jelzés nélkül; csak a `true` / `false` érvényes, más → ki + `munka.kihivas`. */
+function javitKihivas(x, javitott) {
+  if (x === undefined) return false;
+  if (x === true || x === false) return x;
+  javitott.push('munka.kihivas'); return false;
 }
 
 function javitIndit(x, javitott) {

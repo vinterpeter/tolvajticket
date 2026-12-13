@@ -4,7 +4,7 @@ import * as S from './state.js';
 import { rogzit } from './adat.js';
 import { elfogad as korlatElfogad, elfogadhato, kuldetesVege, lezaroKell, jatekidoUtem, korlatBeallit as korlatBeallitA, felold as feloldA } from './idokorlat.js';
 import { FELOLD_DB, FELOLD_PERC } from './data/szamok.js';
-import { lejatszhato } from './motivacio.js';
+import { lejatszhato, csillag } from './motivacio.js';
 import { nap } from './lib/nap.js';
 
 export function keszitJatek({ tar, most = () => Date.now(), lathato = () => true }) {
@@ -41,19 +41,30 @@ export function keszitJatek({ tar, most = () => Date.now(), lathato = () => true
 
   return {
     lep,
-    elfogad(id) {
+    /** Elfogadás; `kihivas`: Nagy kihívás (csak a `true` kapcsol be). */
+    elfogad(id, { kihivas = false } = {}) {
       const t = most(), adat = tar.frissitAdat();
       if (!elfogadhato(adat, t)) return { allas: tar.allas(), esemenyek: [], hiba: 'korlat', utolso: false, lezaro: lezaroKell(adat, t, { helyzet: 'elfogadasiKiserlet' }) };
-      return lep(a => S.elfogad(a, id), t);
+      return lep(a => S.elfogad(a, id, { kihivas: kihivas === true }), t);
     },
     pontNyit: (i, { kezzel = false } = {}) => { const t = most(), e = eltolasok(); return lep(a => S.pontNyit(a, i, { kezzel, eltolasok: e, most: t }), t); },
-    probalkozas: ({ pontIndex, nyitas, proba, siker }) => { const t = most(); return lep(a => S.probalkozas(a, { pontIndex, nyitas, proba, siker, most: t }), t); },
+    /** Próbálkozás; a feladvány típusának hívás előtti Fejlődésem-állapota (`csillag`) az „Új csillag” elemhez kell. */
+    probalkozas: ({ pontIndex, nyitas, proba, siker }) => {
+      const t = most(), tipus = S.pontNezet(tar.allas())[pontIndex]?.minijatek;
+      const elotte = tipus ? csillag(tar.frissitAdat().stat, tipus) : null;
+      return lep(a => S.probalkozas(a, { pontIndex, nyitas, proba, siker, most: t, csillag: elotte }), t);
+    },
     feladom: () => { const t = most(); return lep(a => S.feladom(a, { most: t }), t); },
     /** Napi korlát (szülői sarok): érvénytelen érték nem állít be semmit. */
     korlatBeallit: ({ mod, ertek }) => adatMuvelet((a, t) => korlatBeallitA(a, { mod, ertek }, t)),
     /** Mára +1 küldetés vagy +15 perc; egy hívás = egy növelés (ismételhető). */
     felold: ({ db, perc } = {}) => (db || perc ? adatMuvelet((a, t) => feloldA(a, db ? { db: FELOLD_DB } : { perc: FELOLD_PERC }, t)) : false),
-    torolAdatok: () => tar.torolAdatok(),
+    /** Adatok törlése: az adatkulcs törlése, majd a haladásból a függő „Új csillag” elemek (egy átmenet a tárolón át). */
+    torolAdatok() {
+      const ok = tar.torolAdatok();
+      tar.alkalmaz(S.csillagEldob);
+      return ok;
+    },
     /** Áll-e a lezáró képernyő az irányítópulton (betöltéskor / visszatéréskor); nem ír. */
     lezaroAllapot() { const t = most(); return !tar.allas().munka && lezaroKell(tar.frissitAdat(), t, { helyzet: 'iranyitopult' }); },
     nyugtaz: elem => lep(a => S.nyugtaz(a, elem)),
