@@ -1,7 +1,7 @@
 // TolvajTicket – a héj: képernyők, a tároló bekötése, események → felirat + hang (terv-felulet.md).
 import * as S from './state.js';
-import { keszitTarolo } from './tarolo.js';
-import { betoltBeallitas, BEALLITAS_KULCS } from './mentes.js';
+import { keszitTarolo, KULCS, ADAT_KULCS } from './tarolo.js';
+import { betoltBeallitas, vanHaladas, BEALLITAS_KULCS } from './mentes.js';
 import { TICKETEK } from './data/tickets.js';
 import { HELYSZINEK } from './data/helyszinek.js';
 import { ESZKOZOK, RUHAK, AUTOK, TETEL } from './data/shop.js';
@@ -134,7 +134,7 @@ function kezdoKepernyo() {
     if (jovobeli) panel.append(el('div', { class: 'uzenet tt-figy' }, 'Ezt a mentést egy újabb játékverzió készítette. Frissítsd az oldalt.'));
     else if (betoltes.forras === 'javitott') panel.append(el('div', { class: 'uzenet tt-figy' }, 'A mentés egy része sérült volt, kijavítottam.'));
     else if (betoltes.forras === 'uj') panel.append(el('div', { class: 'uzenet tt-figy' }, 'A régi mentés sérült volt, új játék indul.'));
-    const vanMentes = !jovobeli && ['ep', 'javitott'].includes(betoltes.forras);
+    const vanMentes = !jovobeli && ['ep', 'javitott', 'regi'].includes(betoltes.forras);
     if (vanMentes) gombok.append(el('button', { class: 'tt-gomb tt-gomb-fo', onclick: () => { kepernyo = allas().munka ? 'helyszin' : 'iranyitopult'; rajzol(); } }, 'Folytatás'));
     gombok.append(el('button', { class: `tt-gomb ${vanMentes ? 'tt-gomb-masod' : 'tt-gomb-fo'}`, onclick: ujJatek }, 'Új játék'));
     hang.mond(SZ.kezdo);
@@ -143,8 +143,7 @@ function kezdoKepernyo() {
 }
 
 async function ujJatek() {
-  const vanHaladas = ['ep', 'javitott'].includes(betoltes.forras) || tar.csakOlvas() || allas().keszek.length || allas().penz !== 3000;
-  if (vanHaladas && !(await kerdes('Új játék?', SZ.ujJatekKerdes, 'Igen, új játék'))) return;
+  if ((tar.csakOlvas() || vanHaladas(allas())) && !(await kerdes('Új játék?', SZ.ujJatekKerdes, 'Igen, új játék'))) return;
   tar.ujJatek(veletlen());
   betoltes.forras = 'ep';
   kepernyo = 'iranyitopult'; ful = 'munkak';
@@ -401,6 +400,9 @@ async function feladom() {
   kepernyo = 'iranyitopult'; rajzol();
 }
 
-window.addEventListener('storage', e => { if (e.key === 'tolvajticket-v1') { const r = tar.alkalmaz(a => ({ allas: a })); if (r.frissitve) rajzol(); } });
-const teszt = telepitTesztKampo({ allas, tar, makett: () => makett, general, TICKET, hang });
+window.addEventListener('storage', e => {
+  if (e.key === KULCS) { const r = tar.alkalmaz(a => ({ allas: a })); if (r.frissitve) rajzol(); }
+  else if (e.key === ADAT_KULCS) tar.frissitAdat();
+});
+const teszt = telepitTesztKampo({ allas, tar, makett: () => makett, general, TICKET, hang, adat: tar.adat });
 rajzol();
