@@ -87,7 +87,7 @@ export function pontNezet(a) {
     const n = pontNehezseg(fok, p, a.eszkozok);
     const alap = { id: p.id, nev: p.nev, minijatek: p.minijatek, zsakmany: p.zsakmany, menekules: p.menekules,
       gyanuSzorzo: n.gyanuSzorzo, automata: n.automata, kell: null, elobb: null, ok: null,
-      fokozat: vegsoFokozat(n.kiindulo, i === ny ? a.munka.konnyites : 0) };
+      fokozat: vegsoFokozat(n.kiindulo, 0, i === ny ? a.munka.konnyites : 0, false) };
     if (i < a.munka.kesz) return { ...alap, allapot: 'kesz' };
     if (r && i !== ny) return { ...alap, allapot: 'zart', ok: 'riasztas' };
     if (i > ny) return { ...alap, allapot: 'zart', ok: 'sorrend', elobb: ps[a.munka.kesz].nev };
@@ -101,7 +101,7 @@ function futasAdat(a, i, kezzel) {
   const n = pontNehezseg(TICKET[m.ticket].fok, p, a.eszkozok);
   return {
     pontIndex: i, nyitas: m.nyitas, proba: m.proba, tipus: p.minijatek,
-    fokozat: vegsoFokozat(n.kiindulo, m.konnyites),
+    fokozat: vegsoFokozat(n.kiindulo, 0, m.konnyites, false),
     mag: hashMag(m.mag, i, m.nyitas, m.ujragen),
     elozoMag: m.nyitas > 1 ? hashMag(m.mag, i, m.nyitas - 1, m.ujragen) : null,
     automata: n.automata && !kezzel,

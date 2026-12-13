@@ -30,3 +30,8 @@ export const AUTO_SZAM = { kombi: [0, 1.0, 1], kisauto: [20000, 1.3, 2], sportko
 export const AUTOMATA_MS = 2000;                               // profi eszköz animációja (≤ 3 mp, spec 7.)
 export const ZOLDHULLAM_IDO = { alap: 10, szorzo: 5 };         // idokeret = alap + lampaIdo × szorzo × minLepes (terv 4.)
 export const KONNYITES_HIBANKENT = 3;                          // ennyi hiba után könnyebb (spec 15.)
+
+// Kimenet és nehézségi modell (terv 4.1–4.2)
+export const IDO_MAX_MP = 600;                                 // egy kimenet ideje legfeljebb 10 perc
+export const TISZTA_MAX_HIBA = 1;                              // ennyi hibáig „tiszta” a siker (könnyítés nélkül)
+export const MODELL = { ablak: 8, minimum: 5, felsoSzam: 875, felsoNev: 1000, alsoSzam: 1, alsoNev: 2 }; // 0,875 és 0,5 egész arányban

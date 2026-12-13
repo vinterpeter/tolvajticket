@@ -22,5 +22,6 @@ export function pontNehezseg(fok, pont, eszkozok) {
   return { zart: false, kell: null, kiindulo: Math.min(FOKOZATOK - 1, kiindulo), gyanuSzorzo, automata: profi };
 }
 
-/** Végső fokozat a mentett könnyítéssel; a legkönnyebb alá nem megy. */
-export const vegsoFokozat = (kiindulo, konnyites) => (kiindulo === null ? null : Math.max(0, kiindulo - konnyites));
+/** Végső fokozat: előbb a 0…3 sávra vágott kiinduló + eltolás (nagyon nehéz pontnál az eltolás nem hat), utána a könnyítés; 0 alá nem megy. */
+export const vegsoFokozat = (kiindulo, eltolas, konnyites, nagyonNehez) =>
+  kiindulo === null ? null : Math.max(0, Math.max(0, Math.min(FOKOZATOK - 1, kiindulo + (nagyonNehez ? 0 : eltolas))) - konnyites);
