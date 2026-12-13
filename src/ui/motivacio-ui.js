@@ -211,7 +211,7 @@ export const frissitSzuloSarok = () => sarokFrissit?.();
 
 /**
  * A szülői nézet (a kérdés után). `jatek`: a jatek.js objektum; `ma()`: a mai nap; `onUjJatek`: az Új játék (megerősítéssel);
- * `onValtozas`: sikeres korlát / feloldás / törlés után (a hívó újraszámolja a lezárót); `onNemMent`: az írás nem sikerült (a hívó
+ * `onValtozas`: minden korlát- / feloldás- / törlés-kísérlet után (a hívó újraszámolja a lezárót); `onNemMent`: az írás nem sikerült (a hívó
  * kiírja). A feloldás gombja sikeres írás után a nézet újranyitásáig tiltott. A nézet szülői módban fut (D6, `szuloModban`).
  */
 export function szuloSarok({ jatek, ma, onUjJatek, onValtozas = () => {}, onNemMent = () => {} }) {
@@ -219,8 +219,8 @@ export function szuloSarok({ jatek, ma, onUjJatek, onValtozas = () => {}, onNemM
     const feloldva = { db: false, perc: false };
     const torzs = el('div', { class: 'mv-sarok-torzs' });
     const zar = () => { sarokFrissit = null; r.remove(); kesz(); };
-    /** Egy szülői írás: siker → `siker()`, `onValtozas`; hamis → `onNemMent`; mindkét esetben újrarajzolás. */
-    const ir = (fn, siker = () => {}) => { if (szuloIras(fn, onNemMent)) { siker(); onValtozas(); } rajzol(); };
+    /** Egy szülői írás: siker → `siker()`; hamis → `onNemMent`; a lezáró mindkét esetben újraszámol (csak-memória módban is változhatott az adat), utána újrarajzolás. */
+    const ir = (fn, siker = () => {}) => { if (szuloIras(fn, onNemMent)) siker(); onValtozas(); rajzol(); };
 
     function rajzol() {
       const adat = jatek.adat(), k = adat.korlat, nap = ma();
