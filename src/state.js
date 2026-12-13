@@ -17,8 +17,9 @@ const elutasit = (allas, hiba, extra = {}) => ({ allas, esemenyek: [], hiba, ...
 const LISTA = { eszkoz: 'eszkozok', ruha: 'ruhak', auto: 'autok' };
 
 export function ujAllas(mag) {
-  return { v: 1, penz: KEZDO_PENZ, hirnev: 0, keszek: [], eszkozok: [], ruhak: [KEZDO_RUHA], autok: [KEZDO_AUTO],
-    ruha: KEZDO_RUHA, auto: KEZDO_AUTO, munka: null, kovMag: mag >>> 0 };
+  return { v: 2, penz: KEZDO_PENZ, hirnev: 0, keszek: [], eszkozok: [], ruhak: [KEZDO_RUHA], autok: [KEZDO_AUTO],
+    ruha: KEZDO_RUHA, auto: KEZDO_AUTO, munka: null, kovMag: mag >>> 0,
+    jelvenyek: {}, szamlalok: {}, latott: [], fugg: [{ t: 'jelenet', id: 'szint-1' }] };
 }
 
 export function szint(hirnev) {
@@ -67,7 +68,7 @@ export function elfogad(a, id) {
   if (!TICKET[id]) return elutasit(a, 'ismeretlen');
   const n = ticketNezet(a, id);
   if (!n.elfogadhato) return elutasit(a, n.ok);
-  const munka = { ticket: id, mag: a.kovMag, kesz: 0, gyanu: 0, pontHibak: 0, konnyites: 0, nyitas: 0, ujragen: 0, proba: 0 };
+  const munka = { ticket: id, mag: a.kovMag, kesz: 0, gyanu: 0, pontHibak: 0, konnyites: 0, nyitas: 0, ujragen: 0, proba: 0, eltolas: 0, indit: null };
   return { allas: { ...a, munka, kovMag: (a.kovMag + 1) >>> 0 }, esemenyek: [{ tipus: 'elfogadva', ticket: id }] };
 }
 
