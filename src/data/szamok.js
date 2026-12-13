@@ -39,3 +39,12 @@ export const MODELL = { ablak: 8, minimum: 5, felsoSzam: 875, felsoNev: 1000, al
 // Jelvények (spec „Jelvények”): kézi sikerek száma bronzhoz / ezüsthöz; arany: kézi siker legalább ebben a fokozatban
 export const JELVENY_KUSZOB = { bronz: 5, ezust: 15 };
 export const ARANY_MIN_FOKOZAT = 2;
+
+// Napi korlát és játékidő (terv 3.2, 4.4, 4.5; D34)
+export const JATEKIDO_UTEM_MS = 5000;                          // a látható lap ennyi időnként számol be
+export const JATEKIDO_LEPES_MAX_MS = 6000;                     // egy beszámítási lépés legfeljebb ennyi (óraugrás ellen)
+export const KORLAT_DB = { min: 1, max: 10 };
+export const KORLAT_PERC = { min: 10, max: 120, lepes: 5 };
+export const FELOLD_DB = 1;                                    // egy szülői feloldás: +1 küldetés
+export const FELOLD_PERC = 15;                                 // vagy +15 perc
+export const NAPI_MEGORZES = 30;                               // napi sorok: [ma − 29, ma]
