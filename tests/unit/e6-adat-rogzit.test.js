@@ -67,9 +67,9 @@ Deno.test('ADT-02: átvitt könnyítés – félbe a kezdő soron (fokozat 1: 3 
   eq(a.stat.kulcsminta, SOROK({ 0: [1, 0, 1, 0, 0, 7, 0], 1: [1, 0, 0, 0, 3, 0, 1] }));
 });
 
-Deno.test('E6-rogzit: a fokozatváltós siker a kezdő soron 0-nál vág (nincs negatív érték, ha az indítás nem volt rögzítve)', async () => {
+Deno.test('E6-rogzit: a fokozatváltós siker a kezdő soron 0-nál vág (nincs negatív érték, ha az indítás nem volt rögzítve; E8: üres kezdő sorról nem visz át hibát és könnyítést)', async () => {
   const a = await futtat([pontKesz(kimenet('robot', { kezdo: 2, fokozat: 1, kim: 'nehez', hibak: 3, konnyitesek: 1, ido: 9 }))]);
-  eq(a.stat.robot, SOROK({ 1: [1, 0, 1, 0, 3, 9, 1] }));
+  eq(a.stat.robot, SOROK({ 1: [1, 0, 1, 0, 0, 9, 0] }));
 });
 
 Deno.test('E6-rogzit: indit := max(indit, tiszta + nehez) – rögzített indítás nélküli sikerek is legalább annyi indítást adnak', async () => {
