@@ -5,8 +5,9 @@ import { el, ures } from './dom.js';
 import { ikon } from './ikonok.js';
 import { celSav, csillag } from '../motivacio.js';
 import { JELVENYEK, JELVENY_IDK, FELADVANY_TIPUSOK } from '../data/jelvenyek.js';
-import { kerdes, ellenoriz, tipusSor, hetiSorok, osszefoglalo, fajlnev } from '../szulo.js';
+import { kerdezo, ellenoriz, tipusSor, hetiSorok, osszefoglalo, fajlnev } from '../szulo.js';
 import { KORLAT_DB, KORLAT_PERC } from '../data/szamok.js';
+import { szuloModban, szuloIras } from '../felulet-logika.js';
 import {
   FELIRAT as F, JELVENY_SZOVEG, JELENET_SZOVEG, KEPESSEG, TIPUS_NEV, HELYSZIN_NEV, HELYSZIN_LEIRAS,
   celSzoveg, szintCim, elerted, ujHelyszin, megszerezve, csillagCimke, szorzasKerdes,
@@ -14,6 +15,8 @@ import {
 
 const META = Object.fromEntries(JELVENYEK.map(j => [j.id, j]));
 const veletlen = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32; } catch { return Math.random(); } };
+const alapKerdez = kerdezo(veletlen); // egyszer: az előző kérdés a megnyitások között is megmarad (D18)
+export const TOVABB_TILTAS_MS = 600;  // az ünneplés „Tovább” gombja megjelenés után ennyi ideig tiltott (dupla érintés)
 
 // ---------- közös elemek ----------
 
@@ -77,11 +80,16 @@ const jelenet = j => [el('div', { class: 'tt-cim mv-nagy' }, j?.cim ?? ''),
 const jelvenyLista = ids => el('div', { class: 'mv-jelvenylista' },
   ids.map(id => el('div', { class: 'mv-jelveny-kicsi' }, erem(id, true, 56), el('span', {}, JELVENY_SZOVEG[id].nev))));
 
-/** Az ünneplés rétege egy függő elemmel; a „Tovább” az első érintésre tiltott (dupla érintés), a Promise ekkor teljesül. */
+/**
+ * Az ünneplés rétege egy függő elemmel; a Promise a „Tovább”-ra teljesül. A gomb megjelenés után `TOVABB_TILTAS_MS`-ig és az első
+ * érintés után tiltott: egy dupla érintés második fele nem nyugtázza a következő, még nem látott elemet.
+ */
 export function unnepReteg(elem) {
   return new Promise(kesz => {
-    const gomb = el('button', { class: 'tt-gomb tt-gomb-fo mv-tovabb', 'data-teszt': 'unnep-tovabb',
-      onclick: () => { if (gomb.disabled) return; gomb.disabled = true; r.remove(); kesz(); } }, F.tovabb);
+    let kesz_ = false;
+    const gomb = el('button', { class: 'tt-gomb tt-gomb-fo mv-tovabb', 'data-teszt': 'unnep-tovabb', disabled: true,
+      onclick: () => { if (gomb.disabled || kesz_) return; kesz_ = true; gomb.disabled = true; r.remove(); kesz(); } }, F.tovabb);
+    setTimeout(() => { if (!kesz_) gomb.disabled = false; }, TOVABB_TILTAS_MS);
     const r = reteg(el('div', { class: 'tt-kartya mv-unnep', role: 'dialog', 'aria-label': elem.t, 'data-unnep': elem.t }, unnepTartalom(elem), gomb), 'mv-unnep-reteg');
   });
 }
@@ -141,10 +149,13 @@ export function lezaro(gyoker, { onFul }) {
 
 // ---------- szülői kérdés ----------
 
-/** Szorzásos kérdés gombos számbillentyűzettel (nem szövegmező). Igaz: helyes válasz; hamis: Mégse. */
-export function szuloKerdes({ rng = veletlen } = {}) {
+/**
+ * Szorzásos kérdés gombos számbillentyűzettel (nem szövegmező). Igaz: helyes válasz; hamis: Mégse. A kérdéseket a modul egyetlen
+ * `kerdezo`-ja adja (D18: egymás után – két megnyitás között sem – jön ugyanaz); `rng` megadásával saját gyár.
+ */
+export function szuloKerdes({ rng = null, kerdez = rng ? kerdezo(rng) : alapKerdez } = {}) {
   return new Promise(kesz => {
-    let k = kerdes(rng), bevitel = '';
+    let k = kerdez(), bevitel = '';
     const kijelzo = el('div', { class: 'mv-kijelzo tt-cim', 'data-teszt': 'kijelzo', 'aria-live': 'polite' });
     const kerdesSor = el('div', { class: 'tt-cim mv-kerdes', 'data-teszt': 'szorzas' });
     const uzenet = el('div', { class: 'mv-uzenet', role: 'status' });
@@ -156,7 +167,7 @@ export function szuloKerdes({ rng = veletlen } = {}) {
       rendben.disabled = true;
       if (ellenoriz(bevitel, k)) { r.remove(); kesz(true); return; }
       uzenet.textContent = F.szuloKerdes.rossz;
-      k = kerdes(rng, k); bevitel = ''; frissit(); // a Rendben az új kérdésig (új bevitelig) tiltott
+      k = kerdez(); bevitel = ''; frissit(); // a Rendben az új kérdésig (új bevitelig) tiltott
     }
     const r = reteg(el('div', { class: 'tt-kartya modal mv-szulokerdes', role: 'dialog', 'aria-label': F.szuloKerdes.cim },
       el('h2', { class: 'tt-cim' }, F.szuloKerdes.cim), el('p', { class: 'mv-bevezeto' }, F.szuloKerdes.bevezeto),
@@ -194,30 +205,36 @@ async function ment(szoveg, nev) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+let sarokFrissit = null; // a nyitott szülői nézet újrarajzolása (a `storage` eseményhez)
+/** A nyitott szülői nézet újrarajzolása a friss adatból (másik lap írt az adatkulcsba); zárt nézetnél nem csinál semmit. */
+export const frissitSzuloSarok = () => sarokFrissit?.();
+
 /**
  * A szülői nézet (a kérdés után). `jatek`: a jatek.js objektum; `ma()`: a mai nap; `onUjJatek`: az Új játék (megerősítéssel);
- * `onValtozas`: korlát / feloldás / törlés után (a hívó újraszámolja a lezárót). A feloldás gombja írás után a nézet újranyitásáig tiltott.
+ * `onValtozas`: sikeres korlát / feloldás / törlés után (a hívó újraszámolja a lezárót); `onNemMent`: az írás nem sikerült (a hívó
+ * kiírja). A feloldás gombja sikeres írás után a nézet újranyitásáig tiltott. A nézet szülői módban fut (D6, `szuloModban`).
  */
-export function szuloSarok({ jatek, ma, onUjJatek, onValtozas = () => {} }) {
-  return new Promise(kesz => {
+export function szuloSarok({ jatek, ma, onUjJatek, onValtozas = () => {}, onNemMent = () => {} }) {
+  return szuloModban(jatek, () => new Promise(kesz => {
     const feloldva = { db: false, perc: false };
     const torzs = el('div', { class: 'mv-sarok-torzs' });
-    const zar = () => { jatek.szuloNezet(false); r.remove(); kesz(); };
-    jatek.szuloNezet(true);
+    const zar = () => { sarokFrissit = null; r.remove(); kesz(); };
+    /** Egy szülői írás: siker → `siker()`, `onValtozas`; hamis → `onNemMent`; mindkét esetben újrarajzolás. */
+    const ir = (fn, siker = () => {}) => { if (szuloIras(fn, onNemMent)) { siker(); onValtozas(); } rajzol(); };
 
     function rajzol() {
       const adat = jatek.adat(), k = adat.korlat, nap = ma();
       const modGomb = (mod, nev, ertek) => el('button', { class: `tt-gomb ${k.mod === mod ? 'tt-gomb-fo' : 'tt-gomb-masod'}`, 'aria-pressed': String(k.mod === mod), 'data-korlat-mod': mod,
-        onclick: () => { if (k.mod !== mod) { jatek.korlatBeallit({ mod, ertek }); onValtozas(); rajzol(); } } }, nev);
+        onclick: () => { if (k.mod !== mod) ir(() => jatek.korlatBeallit({ mod, ertek })); } }, nev);
       const lepteto = (min, max, lepes) => {
-        const allit = d => { const e = Math.max(min, Math.min(max, k.ertek + d)); if (e !== k.ertek) { jatek.korlatBeallit({ mod: k.mod, ertek: e }); onValtozas(); rajzol(); } };
+        const allit = d => { const e = Math.max(min, Math.min(max, k.ertek + d)); if (e !== k.ertek) ir(() => jatek.korlatBeallit({ mod: k.mod, ertek: e })); };
         return el('div', { class: 'mv-lepteto' },
           el('button', { class: 'tt-gomb tt-gomb-masod', 'aria-label': 'Kevesebb', 'data-teszt': 'korlat-minusz', disabled: k.ertek <= min, onclick: () => allit(-lepes) }, '−'),
           el('span', { class: 'tt-cim mv-ertek', 'data-teszt': 'korlat-ertek' }, String(k.ertek)),
           el('button', { class: 'tt-gomb tt-gomb-masod', 'aria-label': 'Több', 'data-teszt': 'korlat-plusz', disabled: k.ertek >= max, onclick: () => allit(lepes) }, '+'));
       };
       const feloldGomb = (fajta, nev) => el('button', { class: 'tt-gomb tt-gomb-masod', 'data-teszt': `felold-${fajta}`, disabled: k.mod !== fajta || feloldva[fajta],
-        onclick: e => { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; feloldva[fajta] = true; jatek.felold({ [fajta]: 1 }); onValtozas(); rajzol(); } }, nev);
+        onclick: e => { if (e.currentTarget.disabled) return; e.currentTarget.disabled = true; ir(() => jatek.felold({ [fajta]: 1 }), () => { feloldva[fajta] = true; }); } }, nev);
       const tabla = el('table', { class: 'mv-tabla' },
         el('thead', {}, el('tr', {}, F.szulo.oszlopok.map(o => el('th', {}, o)))),
         el('tbody', {}, FELADVANY_TIPUSOK.map(t => { const s = tipusSor(adat.stat, adat.modell, t); return el('tr', {}, el('th', {}, TIPUS_NEV[t]),
@@ -236,12 +253,13 @@ export function szuloSarok({ jatek, ma, onUjJatek, onValtozas = () => {} }) {
         el('section', { class: 'mv-szakasz' }, el('h3', {}, F.szulo.het), het),
         el('section', { class: 'mv-szakasz mv-sor' }, mentGomb,
           el('button', { class: 'tt-gomb tt-gomb-masod', 'data-teszt': 'adatok-torlese',
-            onclick: async () => { if (await megerosit(F.torles.cim, F.torles.szoveg, F.torles.igen, F.torles.megse)) { jatek.torolAdatok(); onValtozas(); rajzol(); } } }, F.szulo.torles),
+            onclick: async () => { if (await megerosit(F.torles.cim, F.torles.szoveg, F.torles.igen, F.torles.megse)) ir(() => jatek.torolAdatok()); } }, F.szulo.torles),
           el('button', { class: 'tt-gomb tt-gomb-masod', 'data-teszt': 'sarok-uj-jatek', onclick: () => { zar(); onUjJatek(); } }, F.szulo.ujJatek)));
     }
     const r = reteg(el('div', { class: 'tt-kartya modal mv-sarok', role: 'dialog', 'aria-label': F.szulo.cim, 'data-teszt': 'szulo-sarok' },
       el('div', { class: 'mv-fej' }, el('h2', { class: 'tt-cim' }, F.szulo.cim), el('button', { class: 'tt-gomb tt-gomb-fo', 'data-teszt': 'sarok-kesz', onclick: zar }, F.szulo.kesz)),
       torzs));
+    sarokFrissit = rajzol;
     rajzol();
-  });
+  }));
 }

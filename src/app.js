@@ -13,13 +13,13 @@ import { hang } from './audio.js';
 import { ft } from './lib/magyar.js';
 import { el, ures } from './ui/dom.js';
 import { ikon } from './ui/ikonok.js';
-import { telepitTesztKampo, most, lathato } from './teszt-kampo.js';
+import { telepitTesztKampo, most, lathato, naplo } from './teszt-kampo.js';
 import { keszitJatek } from './jatek.js';
 import { SZ } from './szovegek.js';
 import { nap } from './lib/nap.js';
-import { naplo } from './teszt-kampo.js';
 import { FELIRAT } from './szoveg-tervezet.js';
-import { celSavElem, unnepReteg, jelvenyfal, tortenet, fejlodesem, lezaro, szuloKerdes, szuloSarok } from './ui/motivacio-ui.js';
+import { celSavElem, unnepReteg, jelvenyfal, tortenet, fejlodesem, lezaro, szuloKerdes, szuloSarok, frissitSzuloSarok } from './ui/motivacio-ui.js';
+import { szuloModban, kellSzuloKerdes, lezaroUjra } from './felulet-logika.js';
 
 const app = document.getElementById('app');
 const veletlen = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0]; } catch { return (Date.now() * 2654435761) >>> 0; } };
@@ -168,16 +168,19 @@ function kezdoKepernyo() {
     else if (betoltes.forras === 'uj') panel.append(el('div', { class: 'uzenet tt-figy' }, 'A régi mentés sérült volt, új játék indul.'));
     const vanMentes = !jovobeli && ['ep', 'javitott', 'regi'].includes(betoltes.forras);
     if (vanMentes) gombok.append(el('button', { class: 'tt-gomb tt-gomb-fo', onclick: () => { kepernyo = allas().munka ? 'helyszin' : 'iranyitopult'; lezaroAll = jatek.lezaroAllapot(); rajzol(); unnepek(); } }, 'Folytatás'));
-    gombok.append(el('button', { class: `tt-gomb ${vanMentes ? 'tt-gomb-masod' : 'tt-gomb-fo'}`, onclick: ujJatek }, 'Új játék'));
+    gombok.append(el('button', { class: `tt-gomb ${vanMentes ? 'tt-gomb-masod' : 'tt-gomb-fo'}`, onclick: () => ujJatek() }, 'Új játék'));
     hang.mond(SZ.kezdo);
   }
   app.append(el('div', { class: 'kezdo tt-root' }, panel));
 }
 
-/** Új játék: törlődő haladásnál előbb a szülői kérdés (SZK-12; a szülői sarokból már megvolt), utána a meglévő megerősítés. */
+/**
+ * Új játék: törlődő haladásnál vagy jövőbeli (csak olvasható) mentésnél előbb a szülői kérdés szülői módban (SZK-12, D6; a szülői
+ * sarokból már megvolt), utána a meglévő megerősítés.
+ */
 async function ujJatek({ szuloKesz = false } = {}) {
   const van = vanHaladas(allas());
-  if (van && !szuloKesz && !(await szuloKerdes())) return;
+  if (kellSzuloKerdes({ csakOlvas: tar.csakOlvas(), haladas: van, szuloKesz }) && !(await szuloModban(jatek, () => szuloKerdes()))) return;
   if ((tar.csakOlvas() || van) && !(await kerdes('Új játék?', SZ.ujJatekKerdes, 'Igen, új játék', 'Mégse', FELIRAT.ujJatekMegmarad))) return;
   jatek.ujJatek(veletlen());
   betoltes.forras = 'ep';
@@ -348,11 +351,15 @@ function beallitasok() {
   document.body.append(r);
 }
 
-/** Szülői sarok: előbb a szülői kérdés, utána a nézet (közben a játékidő nem számol). */
+/** Szülői sarok: előbb a szülői kérdés, utána a nézet; a kérdés megnyitásától a nézet bezárásáig a játékidő nem számol (D6). */
 async function szuloiSarok() {
-  if (!(await szuloKerdes())) return;
-  await szuloSarok({ jatek, ma: () => nap(most()), onUjJatek: () => ujJatek({ szuloKesz: true }),
-    onValtozas: () => { lezaroAll = jatek.lezaroAllapot(); } });
+  await szuloModban(jatek, async () => {
+    if (!(await szuloKerdes())) return;
+    let elotte = jatek.adat();
+    await szuloSarok({ jatek, ma: () => nap(most()), onUjJatek: () => ujJatek({ szuloKesz: true }),
+      onValtozas: () => { const utana = jatek.adat(); lezaroAll = lezaroUjra({ eddig: lezaroAll, uj: jatek.lezaroAllapot(), elotte, utana }); elotte = utana; },
+      onNemMent: () => jelzes(SZ.nemMent, 'tt-figy', false) });
+  });
   if (kepernyo === 'iranyitopult') rajzol();
 }
 
@@ -451,8 +458,19 @@ async function feladom() {
 
 window.addEventListener('storage', e => {
   if (e.key === KULCS) { const r = tar.alkalmaz(a => ({ allas: a })); if (r.frissitve) { betoltes.forras = r.forras; rajzol(); } }
-  else if (e.key === ADAT_KULCS) tar.frissitAdat();
+  else if (e.key === ADAT_KULCS) adatKivulrol();
 });
+/** Másik lap írt az adatkulcsba: a lezáró újraszámolása (csak korlát / feloldás nyit), az irányítópult és a nyitott szülői nézet frissül. */
+function adatKivulrol() {
+  const elotte = tar.adat();
+  tar.frissitAdat();
+  const uj = lezaroUjra({ eddig: lezaroAll, uj: jatek.lezaroAllapot(), elotte, utana: tar.adat() });
+  const valtozott = uj !== lezaroAll;
+  if (!(uj && unnepMegy)) lezaroAll = uj;                                            // az ünneplés alatt nem zár be (az ütem pótolja)
+  frissitSzuloSarok();
+  const statValtozott = JSON.stringify(elotte.stat) !== JSON.stringify(tar.adat().stat);   // a Fejlődésem ebből rajzol
+  if (kepernyo === 'iranyitopult' && ((valtozott && ful === 'munkak') || (statValtozott && ful === 'fejlodesem'))) rajzol();
+}
 // Játékidő: 5 mp-es ütem a látható lapon; elrejtéskor még egy beszámolás, láthatóvá váláskor új kezdőpont (terv 4.5).
 /** Az ütem eredménye: napváltáskor újraszámolás és újrarajzolás; perc-korlátnál a lezáró (a függő ünneplés után). */
 function utemUtan({ lezaro: lz, napValtozott }) {

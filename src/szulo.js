@@ -19,6 +19,12 @@ export function kerdes(rng, elozo = null) {
   return { a: A0 + Math.floor(i / B_DB), b: B0 + (i % B_DB) };
 }
 
+/** Kérdés-gyár (D18): az előző kérdést megjegyzi, így a megnyitások között sem jöhet egymás után ugyanaz a szorzás. */
+export function kerdezo(rng) {
+  let elozo = null;
+  return () => (elozo = kerdes(rng, elozo));
+}
+
 /** Csak a pontos ASCII számjegysor (vezető nulla nélkül, 2–3 jegy), és az érték a × b. */
 export const ellenoriz = (bevitel, k) => typeof bevitel === 'string' && /^[1-9][0-9]{1,2}$/.test(bevitel) && Number(bevitel) === k.a * k.b;
 
