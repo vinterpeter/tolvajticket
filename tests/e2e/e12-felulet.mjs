@@ -32,6 +32,12 @@ const NINCS_WEBGL = () => {
   HTMLCanvasElement.prototype.getContext = function (t, ...x) { return /webgl/i.test(String(t)) ? null : o.call(this, t, ...x); };
   if (typeof OffscreenCanvas !== 'undefined') { const p = OffscreenCanvas.prototype.getContext; OffscreenCanvas.prototype.getContext = function (t, ...x) { return /webgl/i.test(String(t)) ? null : p.call(this, t, ...x); }; }
 };
+/** Minden létrehozott WebGL-kontextus nyilvántartása (review-kod-E12-1 S2: újrarajzoláskor a régi előnézet ne fusson tovább). */
+const GL_SZAMLALO = () => {
+  window.__glk = [];
+  const o = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (t, ...x) { const c = o.call(this, t, ...x); if (c && /webgl/i.test(String(t)) && !window.__glk.includes(c)) window.__glk.push(c); return c; };
+};
 /** A kontextus létrejön, de a rajzolás hibát dob (pl. meghajtóhiba). */
 const RAJZ_HIBA = () => {
   for (const P of [WebGL2RenderingContext.prototype, WebGLRenderingContext.prototype]) {
@@ -198,6 +204,15 @@ try {
       await kep(page, `${elo}03a-ruhatar-2d-kapucnis`, 0);
       await ruhaCsere(page, `${tag} ruhatár (nincs WebGL)`, 'bohoc');
       await kep(page, `${elo}03b-ruhatar-2d-bohoc`, 0);
+    });
+    // 2d. Ruhatár WebGL-lel: ruhacserék (újrarajzolás) után legfeljebb egy élő WebGL-kontextus (review-kod-E12-1 S2)
+    await szakasz(`${tag} ruhatár (kontextusok)`, nezet, GL_SZAMLALO, async page => {
+      await betolt(page, HAL());
+      await ruhatar(page, `${tag} ruhatár (kontextusok)`, { vart2d: false });
+      for (const r of ['bohoc', 'kapucnis', 'bohoc']) { await page.locator(`[data-ruha="${r}"] button`).tap(); await page.waitForTimeout(400); }
+      const elo_ = await page.evaluate(() => window.__glk.filter(c => !c.isContextLost()).length);
+      eredmeny[`${tag} élő WebGL-kontextus 3 ruhacsere után`] = elo_;
+      if (elo_ > 1) hibak.push(`${tag} ruhatár (kontextusok): 3 ruhacsere után ${elo_} élő WebGL-kontextus (legfeljebb 1)`);
     });
     // 2c. Ruhatár: a kontextus létrejön, de a renderelés hibát dob → 2D tartalék
     await szakasz(`${tag} ruhatár (renderhiba)`, nezet, RAJZ_HIBA, async page => {

@@ -1150,6 +1150,7 @@ export function keszitTolvajElonezet(container) {
     canvas.style.display = 'none';
     mutat2D();
   };
+  renderer.debug.onShaderError = () => hibaTartalek(); // a shaderhibát a three.js nem dobja: így is 2D tartalék (review-kod-E12-1 S3)
   renderer.setAnimationLoop(ts => {
     const t = ts / 1000;
     forgo.rotation.y = t * 0.9;

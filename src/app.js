@@ -50,7 +50,8 @@ function jelzes(szoveg, fajta = 'tt-buborek', mondja = true) {
   if (mondja) hang.mond(szoveg);
   clearTimeout(jelzesIdo); jelzesIdo = setTimeout(() => j.remove(), 3200);
 }
-function jelzesEltavolit() { clearTimeout(jelzesIdo); document.querySelector('.jelzes')?.remove(); }
+/** Csak a „Kész” (tt-ok) buborékot veszi le: a figyelmeztetések (pl. nem ment) maradnak (review-kod-E12-1 S3). */
+function jelzesEltavolit() { const j = document.querySelector('.jelzes.tt-ok'); if (j) { clearTimeout(jelzesIdo); j.remove(); } }
 function razkod() { app.classList.remove('tt-razkodas'); void app.offsetWidth; app.classList.add('tt-razkodas'); }
 const TICKET = Object.fromEntries(TICKETEK.map(t => [t.id, t]));
 const csillagok = n => el('span', { class: 'csillagok', role: 'img', 'aria-label': `Nehézség: ${n} a 6-ból` }, '★'.repeat(n));
@@ -154,7 +155,7 @@ async function lezarasUtan() {
 // ---------- képernyők ----------
 function rajzol() {
   if (kepernyo !== 'helyszin') { makett?.megszuntet(); makett = null; }
-  if (!(kepernyo === 'iranyitopult' && ful === 'ruhatar')) { elonezet?.megszuntet(); elonezet = null; }
+  elonezet?.megszuntet(); elonezet = null; // a Ruhatár minden rajzoláskor újat készít: a régi ne fusson tovább (review-kod-E12-1 S2)
   ures(app);
   app.classList.remove('riaszt');
   if (kepernyo === 'kezdo') return kezdoKepernyo();
