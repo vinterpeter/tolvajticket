@@ -8,6 +8,7 @@ import { kameraIllesztes } from './kamera.js';
 import { mulberry32 } from '../lib/rng.js';
 import { tolvaj } from '../thief.js';
 import { GEO, Gyujto, szinesAnyag, felszabadit, arnyal } from './epito.js';
+import { ruhaRajz } from '../ui/ruha-rajz.js';
 
 const FOK = Math.PI / 180;
 const SZEL = 21.6;                 // az asztal széle: ezen túl a járművek nem látszanak
@@ -1073,13 +1074,41 @@ export function keszitMakett(container, { onPont } = {}) {
 }
 
 // ---------------------------------------------------------------- tolvaj-előnézet (ruhatár)
-/** Forgó tolvaj figura a ruhatárhoz; átlátszó háttérrel, egy talapzaton. */
+/**
+ * Forgó tolvaj figura a ruhatárhoz; átlátszó háttérrel, egy talapzaton. Ha a WebGL-kontextus nem jön létre, vagy a renderelés
+ * hibát dob, a viselt ruhás 2D rajz lép a helyére (E12: üres kártya soha). A kártyán a data-mod jelzi: „3d” vagy „2d”.
+ */
 export function keszitTolvajElonezet(container) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  let utolsoRuha = 'kapucnis', ketD = null;
+  const mutat2D = () => {                       // a 2D tartalék rajza a viselt ruhával
+    ketD?.remove();
+    ketD = ruhaRajz(utolsoRuha);
+    container.appendChild(ketD);
+    container.dataset.mod = '2d';
+  };
+  let renderer = null;
+  try {
+    // előzetes próba: a three.js hibát naplóz, ha a kontextus nem jön létre; itt csendben, a 2D tartalékra váltunk
+    const probaVaszon = document.createElement('canvas');
+    const proba = probaVaszon.getContext('webgl2') || probaVaszon.getContext('webgl');
+    if (!proba) throw new Error('nincs WebGL');
+    proba.getExtension('WEBGL_lose_context')?.loseContext();
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    if (!renderer.getContext()) throw new Error('nincs WebGL-kontextus');
+  } catch (e) {
+    try { renderer?.dispose(); } catch { /* már nincs mit */ }
+    return tartalek2D();
+  }
+  function tartalek2D() {
+    const ki = { ruha(id) { utolsoRuha = id; mutat2D(); }, megszuntet() { ketD?.remove(); ketD = null; } };
+    return ki;
+  }
+  container.dataset.mod = '3d';
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   const canvas = renderer.domElement;
-  canvas.style.cssText = 'display:block;width:100%;height:100%;';
+  // abszolút kitöltés: a vászon saját mérete nem hajthatja a kártya magasságát (különben a setSize visszacsatolással növeszti)
+  canvas.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;';
   container.appendChild(canvas);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
@@ -1094,7 +1123,7 @@ export function keszitTolvajElonezet(container) {
   T.add(GEO.henger, '#FFD34D', [0, -0.1, 0], [1.6, 0.11, 1.6]);
   const talapzat = T.mesh(szinesAnyag(), { arnyek: false });
   scene.add(talapzat);
-  let figura = null, elveszett = false;
+  let figura = null, elveszett = false, hibas = false;
   const forgo = new THREE.Group();
   scene.add(forgo);
   const meretez = () => {
@@ -1106,21 +1135,29 @@ export function keszitTolvajElonezet(container) {
   const ro = new ResizeObserver(meretez);
   ro.observe(container);
   meretez();
-  let utolsoRuha = 'kapucnis';
   const ruha = id => {
     utolsoRuha = id;
+    if (hibas || elveszett) { mutat2D(); return; }
     if (figura) { forgo.remove(figura); figura.userData.megszuntet(); }
     figura = tolvaj(id);
     forgo.add(figura);
+  };
+  /** A renderelés hibát dobott: leállítjuk a ciklust, a vászon eltűnik, a 2D rajz marad. */
+  const hibaTartalek = () => {
+    if (hibas) return;
+    hibas = true;
+    renderer.setAnimationLoop(null);
+    canvas.style.display = 'none';
+    mutat2D();
   };
   renderer.setAnimationLoop(ts => {
     const t = ts / 1000;
     forgo.rotation.y = t * 0.9;
     if (figura) figura.position.y = Math.abs(Math.sin(t * 2.4)) * 0.06;
-    renderer.render(scene, camera);
+    try { renderer.render(scene, camera); } catch (e) { hibaTartalek(); }
   });
-  const onElveszett = e => { e.preventDefault(); elveszett = true; if (figura) { forgo.remove(figura); figura.userData.megszuntet(); figura = null; } };
-  const onVissza = () => { if (elveszett) { elveszett = false; ruha(utolsoRuha); } };
+  const onElveszett = e => { e.preventDefault(); elveszett = true; if (figura) { forgo.remove(figura); figura.userData.megszuntet(); figura = null; } if (!hibas) mutat2D(); };
+  const onVissza = () => { if (elveszett) { elveszett = false; if (!hibas) { ketD?.remove(); ketD = null; container.dataset.mod = '3d'; ruha(utolsoRuha); } } };
   canvas.addEventListener('webglcontextlost', onElveszett);
   canvas.addEventListener('webglcontextrestored', onVissza);
   ruha('kapucnis');
@@ -1136,6 +1173,7 @@ export function keszitTolvajElonezet(container) {
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();
+      ketD?.remove(); ketD = null;
     },
   };
 }

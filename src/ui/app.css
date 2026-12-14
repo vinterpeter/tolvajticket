@@ -71,7 +71,8 @@ button { font-family: inherit; }
 .tetel .haszon { font-size: 16px; font-weight: 400; line-height: 1.35; flex: 1; }
 .tetel .ar { font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
 .ruhatar { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 18px; min-height: 100%; }
-.elonezet { min-height: 320px; position: relative; overflow: hidden; }
+.elonezet { min-height: 320px; position: relative; overflow: hidden; display: grid; place-items: center; }
+.elonezet .ruha-rajz { width: 100%; height: 100%; max-height: 420px; padding: 12px; box-sizing: border-box; }
 
 /* Helyszín */
 .helyszin { position: fixed; inset: 0; display: flex; flex-direction: column; }
@@ -271,7 +272,7 @@ button { font-family: inherit; }
 /* Álló tájolás és keskeny nézet */
 @media (orientation: portrait), (max-width: 900px) {
   .felso { height: auto; flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
-  .felso .logo .tt-cim { font-size: 24px; overflow: hidden; text-overflow: ellipsis; }
+  .felso .logo .tt-cim { display: none; }   /* E12: álló/keskeny nézetben csak az ikon, a szöveg nem csonkulhat */
   .felso .hirnev .tt-sav { width: 100px; }
   .torzs { flex-direction: column-reverse; }
   .oldalsav { width: auto; flex-direction: row; justify-content: space-around; padding: 8px; border-right: 0; border-top: 3px solid var(--tinta); }

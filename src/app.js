@@ -50,6 +50,7 @@ function jelzes(szoveg, fajta = 'tt-buborek', mondja = true) {
   if (mondja) hang.mond(szoveg);
   clearTimeout(jelzesIdo); jelzesIdo = setTimeout(() => j.remove(), 3200);
 }
+function jelzesEltavolit() { clearTimeout(jelzesIdo); document.querySelector('.jelzes')?.remove(); }
 function razkod() { app.classList.remove('tt-razkodas'); void app.offsetWidth; app.classList.add('tt-razkodas'); }
 const TICKET = Object.fromEntries(TICKETEK.map(t => [t.id, t]));
 const csillagok = n => el('span', { class: 'csillagok', role: 'img', 'aria-label': `Nehézség: ${n} a 6-ból` }, '★'.repeat(n));
@@ -460,6 +461,7 @@ async function pontErintes(i, frissit) {
     } else {
       let futas = ny.futas;
       makett.szunet(true);
+      jelzesEltavolit();                                     // E12: az előző pont „Kész” buboréka ne úszzon rá az új rétegre
       const reteg = el('div', { class: 'minijatek-reteg tt-root' });
       document.body.append(reteg);
       minijatekFut = new AbortController();
