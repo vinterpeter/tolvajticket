@@ -30,3 +30,21 @@ export const AUTO_SZAM = { kombi: [0, 1.0, 1], kisauto: [20000, 1.3, 2], sportko
 export const AUTOMATA_MS = 2000;                               // profi eszköz animációja (≤ 3 mp, spec 7.)
 export const ZOLDHULLAM_IDO = { alap: 10, szorzo: 5 };         // idokeret = alap + lampaIdo × szorzo × minLepes (terv 4.)
 export const KONNYITES_HIBANKENT = 3;                          // ennyi hiba után könnyebb (spec 15.)
+
+// Kimenet és nehézségi modell (terv 4.1–4.2)
+export const IDO_MAX_MP = 600;                                 // egy kimenet ideje legfeljebb 10 perc
+export const TISZTA_MAX_HIBA = 1;                              // ennyi hibáig „tiszta” a siker (könnyítés nélkül)
+export const MODELL = { ablak: 8, minimum: 5, felsoSzam: 875, felsoNev: 1000, alsoSzam: 1, alsoNev: 2 }; // 0,875 és 0,5 egész arányban
+
+// Jelvények (spec „Jelvények”): kézi sikerek száma bronzhoz / ezüsthöz; arany: kézi siker legalább ebben a fokozatban
+export const JELVENY_KUSZOB = { bronz: 5, ezust: 15 };
+export const ARANY_MIN_FOKOZAT = 2;
+
+// Napi korlát és játékidő (terv 3.2, 4.4, 4.5; D34)
+export const JATEKIDO_UTEM_MS = 5000;                          // a látható lap ennyi időnként számol be
+export const JATEKIDO_LEPES_MAX_MS = 6000;                     // egy beszámítási lépés legfeljebb ennyi (óraugrás ellen)
+export const KORLAT_DB = { min: 1, max: 10 };
+export const KORLAT_PERC = { min: 10, max: 120, lepes: 5 };
+export const FELOLD_DB = 1;                                    // egy szülői feloldás: +1 küldetés
+export const FELOLD_PERC = 15;                                 // vagy +15 perc
+export const NAPI_MEGORZES = 30;                               // napi sorok: [ma − 29, ma]

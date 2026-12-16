@@ -18,7 +18,7 @@ Deno.test('IRP-03 / BOL-10 / spec 20 – új játék: 3 000 Ft, 1. szint, 0 hír
   is(a.penz, 3000); is(a.hirnev, 0); is(S.szint(a.hirnev), 1);
   eq(a.ruhak, ['kapucnis']); is(a.ruha, 'kapucnis');
   eq(a.autok, ['kombi']); is(a.auto, 'kombi');
-  eq(a.eszkozok, []); eq(a.keszek, []); is(a.munka, null); is(a.v, 1);
+  eq(a.eszkozok, []); eq(a.keszek, []); is(a.munka, null); is(a.v, 2);
 });
 
 // ---------- Ticketek, lakat, eszközök ----------

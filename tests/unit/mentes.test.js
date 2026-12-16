@@ -18,7 +18,7 @@ const egeszNemNeg = x => Number.isSafeInteger(x) && x >= 0;
 /** A SER-esetek közös elvárása: mindig érvényes állapot (független ellenőrző, nem a mentes.js-ből). */
 function ervenyes(a) {
   ok(a && typeof a === 'object');
-  is(a.v, 1);
+  is(a.v, 2); // E1: a haladás-kulcs v2 (spec Kész 3, D25)
   ok(egeszNemNeg(a.penz), `pénz ${a.penz}`);
   ok(egeszNemNeg(a.hirnev), `hírnév ${a.hirnev}`);
   ok(Number.isInteger(a.kovMag) && a.kovMag >= 0 && a.kovMag <= 0xffffffff);
@@ -114,14 +114,15 @@ Deno.test('SER-10 – hibás gyanú, kész-index, mag és számlálók: tartomá
   const r = betolt(modosit(o => { delete o.munka.mag; }), UJ); ervenyes(r.allas);
 });
 
-Deno.test('SER-11 – verzió zárt besorolása: 1 ép; 2…100 jövőbeli; minden más migráció mezőnkénti javítással', () => {
-  const r0 = betolt(modosit(o => { delete o.v; }), UJ); ervenyes(r0.allas); is(r0.allas.hirnev, 52); is(r0.forras, 'javitott');
-  const r1 = betolt(modosit(o => { o.v = 0; }), UJ); ervenyes(r1.allas); is(r1.allas.hirnev, 52);
-  for (const v of [2, 99, 100]) { const r = betolt(modosit(o => { o.v = v; }), UJ); is(r.forras, 'jovobeli', String(v)); ervenyes(r.allas); }
+Deno.test('SER-11 – verzió zárt besorolása (D19): 2 ép; 3…100 jövőbeli; minden más régi (v1) mentés, mezőnkénti javítással és migrációval', () => {
+  const r0 = betolt(modosit(o => { delete o.v; }), UJ); ervenyes(r0.allas); is(r0.allas.hirnev, 52); is(r0.forras, 'regi');
+  const r1 = betolt(modosit(o => { o.v = 0; }), UJ); ervenyes(r1.allas); is(r1.allas.hirnev, 52); is(r1.forras, 'regi');
+  is(betolt(modosit(() => {}), UJ).forras, 'ep');
+  for (const v of [3, 99, 100]) { const r = betolt(modosit(o => { o.v = v; }), UJ); is(r.forras, 'jovobeli', String(v)); ervenyes(r.allas); }
   for (const v of ['2', 1.5, 101, -1, 'abc', null, true, [], {}]) {
-    const r = betolt(modosit(o => { o.v = v; }), UJ); is(r.forras, 'javitott', JSON.stringify(v)); is(r.allas.hirnev, 52);
+    const r = betolt(modosit(o => { o.v = v; }), UJ); is(r.forras, 'regi', JSON.stringify(v)); is(r.allas.hirnev, 52); ok(r.javitottMezok.includes('v'));
   }
-  const inf = betolt(modosit(() => {}).replace('"v":1', '"v":1e309'), UJ); is(inf.forras, 'javitott');
+  const inf = betolt(modosit(() => {}).replace('"v":2', '"v":1e309'), UJ); is(inf.forras, 'regi');
 });
 
 Deno.test('SER-13 – __proto__ és constructor a mentésben nem szennyez', () => {
@@ -149,7 +150,7 @@ Deno.test('SER-16 – minden mező × minden érvénytelen osztály (egy hiba me
       if (rossz === undefined) delete cel[kulcs]; else cel[kulcs] = rossz;
     });
     const r = betolt(nyers, UJ);
-    ok(['ep', 'javitott', 'uj', 'jovobeli'].includes(r.forras));
+    ok(['ep', 'javitott', 'uj', 'jovobeli', 'regi'].includes(r.forras));
     ervenyes(r.allas); db++;
   }
   is(db, MEZOK.length * ROSSZ.length);
@@ -308,7 +309,7 @@ Deno.test('Biztonsági másolat – betölthetetlen szemétnél a másolat hibá
 });
 
 Deno.test('Biztonsági másolat – foglalt jövőbeli másolat mellett a hibás mentés az -elozo-2 kulcsra kerül', () => {
-  const jovo = modosit(o => { o.v = 2; });
+  const jovo = modosit(o => { o.v = 3; });
   const st = hamisTarolo({ [KULCS]: '{{{', [ELOZO_KULCS]: jovo });
   keszitTarolo(st, UJ).betolt();
   is(st.getItem(ELOZO_KULCS), jovo); is(st.getItem(ELOZO_KULCS + '-2'), '{{{');
@@ -317,14 +318,15 @@ Deno.test('Biztonsági másolat – foglalt jövőbeli másolat mellett a hibás
 Deno.test('Jövőbeli mentés 256 KB felett is jövőbeli (olcsó v-kinyerés a méretellenőrzés előtt)', () => {
   const nagy = JSON.stringify({ v: 3, szemet: 'x'.repeat(300_000) });
   is(betolt(nagy, UJ).forras, 'jovobeli');
-  is(betolt('{"v":2, nem json', UJ).forras, 'jovobeli');
+  is(betolt('{"v":3, nem json', UJ).forras, 'jovobeli');
+  is(betolt('{"v":2, nem json', UJ).forras, 'uj'); // a 2 már nem jövőbeli: nem JSON → új állás
 });
 
 Deno.test('Új játék – törli az -elozo másolatokat, a jövőbelit nem', () => {
   const st = hamisTarolo({ [KULCS]: '{{{' });
   const tar = keszitTarolo(st, UJ); tar.betolt(); ok(st.getItem(ELOZO_KULCS));
   tar.ujJatek(1); is(st.getItem(ELOZO_KULCS), null);
-  const jovo = modosit(o => { o.v = 2; });
+  const jovo = modosit(o => { o.v = 3; });
   const st2 = hamisTarolo({ [KULCS]: jovo });
   const t2 = keszitTarolo(st2, UJ); t2.betolt(); t2.ujJatek(1);
   is(st2.getItem(ELOZO_KULCS), jovo);
@@ -358,21 +360,21 @@ Deno.test('Futás közben kiürült tároló – frissít és jelzi, hogy a ment
 });
 
 Deno.test('Jövőbeli mentés – induláskor: csak olvasás, egy átmenet sem ír; Új játék után írhat, a másolat megvan', () => {
-  const jovo = modosit(o => { o.v = 2; });
+  const jovo = modosit(o => { o.v = 3; });
   const st = hamisTarolo({ [KULCS]: jovo });
   const tar = keszitTarolo(st, UJ);
   is(tar.betolt().forras, 'jovobeli');
   is(tar.alkalmaz(a => S.vasarol(a, 'zarfeltoro')).hiba, 'csakOlvas');
   is(st.getItem(KULCS), jovo); is(st.getItem(ELOZO_KULCS), jovo);
   tar.ujJatek(5);
-  is(JSON.parse(st.getItem(KULCS)).v, 1);
+  is(JSON.parse(st.getItem(KULCS)).v, 2);
   ok(!tar.alkalmaz(a => S.vasarol(a, 'zarfeltoro')).hiba);
 });
 
 Deno.test('Jövőbeli mentés – játék közben (másik fül írta): csak olvasás, nem írja felül', () => {
   const st = hamisTarolo();
   const tar = keszitTarolo(st, UJ); tar.betolt(); tar.ujJatek(1);
-  const jovo = modosit(o => { o.v = 2; });
+  const jovo = modosit(o => { o.v = 3; });
   st.t.set(KULCS, jovo);
   is(tar.alkalmaz(a => S.vasarol(a, 'zarfeltoro')).frissitve, true);
   is(tar.alkalmaz(a => S.vasarol(a, 'zarfeltoro')).hiba, 'csakOlvas');

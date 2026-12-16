@@ -20,6 +20,14 @@ page.on('request', r => { if (!r.url().startsWith(srv.url) && !r.url().startsWit
 const tap = sel => page.locator(sel).first().tap();
 const kep = nev => page.screenshot({ path: `${KEPEK}/${BNEV}-${nev}.png` });
 const lepes = [];
+/** E8: az ünneplés rétegei (nyitójelenet, átállás, jelvények, szintlépés) „Tovább”-bal, amíg vannak. */
+async function unnepek() {
+  for (let i = 0; i < 10; i++) {
+    const g = page.locator('[data-teszt="unnep-tovabb"]');
+    try { await g.waitFor({ timeout: 1200 }); } catch { return; }
+    await g.tap(); await page.waitForTimeout(250);
+  }
+}
 const log = s => { lepes.push(s); console.log(s); };
 
 async function kitolt(tipus, { f, lepesek, kezdo }) {
@@ -63,6 +71,7 @@ async function munka(ticket, kepNev) {
   await page.locator('.felugro .tt-gomb').first().waitFor({ timeout: 40000 });
   await kep(`${kepNev}-siker`);
   while (await page.locator('.felugro .tt-gomb').count()) { await page.locator('.felugro .tt-gomb').first().tap(); await page.waitForTimeout(400); }
+  await unnepek();
   await page.locator('[data-ticket]').first().waitFor();
   return page.evaluate(() => window.__tt.allapot());
 }
@@ -73,6 +82,7 @@ try {
   await tap('text=Kezdés');
   await tap('text=Új játék');
   await page.locator('[data-ticket="TT-101"]').waitFor();
+  await unnepek();
   await kep('2-iranyitopult');
   log(`kezdés: ${await page.locator('[data-teszt="penz"]').textContent()}, ${await page.locator('[data-teszt="szint"]').textContent()}`);
   let a = await munka('TT-101', '3-tt101');
@@ -82,6 +92,7 @@ try {
   await page.evaluate(() => localStorage.setItem('tolvajticket-v1', JSON.stringify({ v: 1, penz: 20000, hirnev: 50, keszek: ['TT-101', 'TT-102', 'TT-201', 'TT-202'], eszkozok: ['jelzavaro', 'drotvago'], ruhak: ['kapucnis', 'bohoc'], autok: ['kombi'], ruha: 'bohoc', auto: 'kombi', munka: null, kovMag: 4242 })));
   await page.reload();
   await tap('text=Kezdés'); await tap('text=Folytatás');
+  await unnepek();
   a = await munka('TT-301', '5-tt301');
   log(`TT-301 után: pénz ${a.penz}, hírnév ${a.hirnev}`);
   // bolt
